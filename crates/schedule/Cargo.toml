@@ -5,7 +5,7 @@ edition = "2024"
 
 [dependencies]
 anyhow.workspace = true
-desirable = "3.7"
+desirable = "3.9"
 http-body-util = "0.1"
 tokio.workspace = true
 tokio-util = { version = "0.7", features = ["time"] }
