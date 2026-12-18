@@ -2,3 +2,7 @@
 /data
 /.zcode
 /logs
+/config.toml
+.env
+.env.*
+!.env.example
