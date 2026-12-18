@@ -92,18 +92,49 @@ i-rs-cli task rm --id <uuid>
 
 ## Configuration
 
-Environment variables (below) take precedence over an optional `config.toml` in the working directory:
+Copy [config.example.toml](config.example.toml) to `config.toml` in the working directory.
+Environment variables (below) take precedence over the config file:
+
+```bash
+cp config.example.toml config.toml
+```
 
 ```toml
 db_path = "./data/schedule.db"
+host = "127.0.0.1"
 port = 3000
-# token = "change-me"          # enables Bearer auth when set
+static_dir = "./frontend/dist"  # local source build; Docker uses /app/dist
 retention_days = 30             # execution history retention, 0 = keep forever
+# token = "change-me"           # enables Bearer auth when set
 # admin_user = "admin"          # enables the login dialog when set (with admin_password)
 # admin_password = "change-me"
+# backup_dir = "./data/backups" # daily VACUUM INTO backups; unset disables backups
 # notify_type = "feishu"        # global notification fallback (feishu/dingtalk/webhook)
 # notify_url = "https://open.feishu.cn/open-apis/bot/v2/hook/xxx"
+# notify_webhook_secret = "..." # HMAC-SHA256 secret for generic webhooks
 ```
+
+See [config.example.toml](config.example.toml) for the full list with defaults.
+
+## PM2 (local production)
+
+```bash
+# Build backend + frontend first
+cargo build --release
+(cd frontend && pnpm install --frozen-lockfile && pnpm build)
+
+# Prepare config (edit token/admin credentials as needed)
+cp config.example.toml config.toml
+
+pm2 start ecosystem.config.js
+pm2 save
+pm2 logs i-rs-schedule
+# Optional: start on boot
+pm2 startup
+```
+
+`ecosystem.config.js` uses the repository root as `cwd`, so `config.toml`, `./data` and `./logs`
+resolve there. `RUST_LOG` and other environment variables still override `config.toml`.
 
 ## Docker
 

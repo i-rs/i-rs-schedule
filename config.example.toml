@@ -1,0 +1,30 @@
+# i-rs-schedule 配置示例：复制为工作目录下的 config.toml 后按需修改。
+# 优先级：环境变量 > config.toml > 默认值。所有配置项均为可选。
+
+# ---- 基础 ----
+db_path = "./data/schedule.db"   # SQLite 数据库路径
+host = "127.0.0.1"               # 监听地址；Docker 内使用 0.0.0.0
+port = 3000                      # 监听端口
+static_dir = "./frontend/dist"   # 前端静态产物目录(含 index.html 时启用 SPA 托管)
+
+# ---- 认证(可选) ----
+# token = "change-me"            # 设置后所有 API 需要 Authorization: Bearer <token>
+# admin_user = "admin"           # 与 admin_password 同时设置才启用登录
+# admin_password = "change-me"   # 建议使用强口令
+
+# ---- 执行记录与并发 ----
+retention_days = 30              # 执行记录保留天数；0 = 永久保留
+max_output_kb = 64               # 单次执行输出上限(KB,保留头尾)；0 = 不限
+global_max_concurrent = 32       # 全局并发执行上限(超限等待)
+
+# ---- 自动备份(可选) ----
+# backup_dir = "./data/backups"  # SQLite VACUUM INTO 备份目录；不设置则关闭
+backup_keep = 7                  # 保留最新备份份数
+
+# ---- 重启补跑 ----
+catchup_max_lag_hours = 24       # 启动补跑错过任务的最大回溯小时数
+
+# ---- 通知(全局回落，任务未单独配置时使用) ----
+# notify_type = "feishu"         # feishu | dingtalk | webhook | none
+# notify_url = "https://open.feishu.cn/open-apis/bot/v2/hook/xxx"
+# notify_webhook_secret = "..."  # 通用 webhook 的 HMAC-SHA256 签名密钥(可选)

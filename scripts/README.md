@@ -33,7 +33,8 @@ builder 资源可用 `IRS_BUILDER_CPUS` / `IRS_BUILDER_MEMORY` 调整。
 # 运行（映射宿主 3000，数据持久化到 i-rs-schedule-data 卷）
 ./scripts/run.sh
 
-# 使用生产环境变量文件 / 指定镜像 tag / 改端口
+# 使用生产环境变量文件（首次可从 .env.example 复制）/ 指定镜像 tag / 改端口
+cp .env.example .env.prod
 ./scripts/run.sh --env-file .env.prod
 ./scripts/run.sh --tag v0.12.0 --port 3001
 
