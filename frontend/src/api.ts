@@ -1,7 +1,9 @@
 export interface Task {
   id: string;
   name: string;
-  task_type: { type: "http"; method: string; url: string; headers: unknown; body: string | null } | { type: "shell"; cmd: string };
+  task_type:
+    | { type: "http"; method: string; url: string; headers: unknown; body: string | null }
+    | { type: "shell"; cmd: string };
   enabled: boolean;
   schedule: { type: "cron"; expr: string } | { type: "once"; delay_secs: number };
   timezone: string;
@@ -40,7 +42,11 @@ export interface LiveSnapshot {
 }
 
 /** 长轮询获取执行实时输出:cursor 为已见版本号,服务端最多 hold 25s。 */
-export async function getLiveOutput(id: string, cursor: number, signal?: AbortSignal): Promise<LiveSnapshot> {
+export async function getLiveOutput(
+  id: string,
+  cursor: number,
+  signal?: AbortSignal,
+): Promise<LiveSnapshot> {
   return request(`/api/executions/${id}/live?cursor=${cursor}`, { signal });
 }
 
@@ -88,7 +94,10 @@ export async function setMaintenance(enabled: boolean): Promise<{ enabled: boole
 }
 
 /** 长轮询全局事件游标:游标前进说明有执行/任务变化。 */
-export async function pollEvents(cursor: number, signal?: AbortSignal): Promise<{ cursor: number }> {
+export async function pollEvents(
+  cursor: number,
+  signal?: AbortSignal,
+): Promise<{ cursor: number }> {
   return request(`/api/events?cursor=${cursor}`, { signal });
 }
 
@@ -204,7 +213,10 @@ export async function getHook(id: string): Promise<HookConfig> {
 }
 
 /** 批量操作:enable | disable | delete */
-export async function batchTasks(ids: string[], action: "enable" | "disable" | "delete"): Promise<{ changed: number }> {
+export async function batchTasks(
+  ids: string[],
+  action: "enable" | "disable" | "delete",
+): Promise<{ changed: number }> {
   return request("/api/tasks/batch", { method: "POST", body: JSON.stringify({ ids, action }) });
 }
 
@@ -212,18 +224,41 @@ export async function disableTask(id: string): Promise<void> {
   await request(`/api/tasks/${id}/disable`, { method: "POST" });
 }
 
-export async function listExecutions(taskId?: string, limit = 50): Promise<TaskExecution[]> {
+export interface ExecutionQuery {
+  taskId?: string;
+  status?: string;
+  limit?: number;
+  cursor?: string | null;
+}
+
+export interface ExecutionPage {
+  items: TaskExecution[];
+  next_cursor: string | null;
+  has_more: boolean;
+}
+
+export async function listExecutions({
+  taskId,
+  status,
+  limit = 50,
+  cursor,
+}: ExecutionQuery = {}): Promise<ExecutionPage> {
   const params = new URLSearchParams();
   if (taskId) params.set("task_id", taskId);
+  if (status && status !== "all") params.set("status", status);
   params.set("limit", limit.toString());
-  return request<TaskExecution[]>(`/api/executions?${params}`);
+  if (cursor) params.set("cursor", cursor);
+  return request<ExecutionPage>(`/api/executions?${params}`);
 }
 
 export async function exportTasks(): Promise<{ version: string; tasks: Task[] }> {
   return request("/api/export/tasks");
 }
 
-export async function importTasks(payload: { version: string; tasks: Task[] }): Promise<{ imported: number; skipped: number }> {
+export async function importTasks(payload: {
+  version: string;
+  tasks: Task[];
+}): Promise<{ imported: number; skipped: number }> {
   return request("/api/import/tasks", {
     method: "POST",
     body: JSON.stringify(payload),
@@ -252,10 +287,6 @@ export async function getTaskStats(id: string): Promise<TaskStats> {
   return request<TaskStats>(`/api/tasks/${id}/stats`);
 }
 
-export async function listTaskExecutions(id: string, limit = 20): Promise<TaskExecution[]> {
-  return request<TaskExecution[]>(`/api/executions?task_id=${id}&limit=${limit}`);
-}
-
 export async function cronPreview(expr: string, timezone: string): Promise<{ times: string[] }> {
   return request<{ times: string[] }>("/api/cron/preview", {
     method: "POST",
@@ -263,13 +294,18 @@ export async function cronPreview(expr: string, timezone: string): Promise<{ tim
   });
 }
 
-export async function testNotification(id: string): Promise<{ delivered: boolean; detail: string }> {
+export async function testNotification(
+  id: string,
+): Promise<{ delivered: boolean; detail: string }> {
   return request<{ delivered: boolean; detail: string }>(`/api/tasks/${id}/notify-test`, {
     method: "POST",
   });
 }
 
-export async function login(username: string, password: string): Promise<{ token: string; expires_at: string }> {
+export async function login(
+  username: string,
+  password: string,
+): Promise<{ token: string; expires_at: string }> {
   return request<{ token: string; expires_at: string }>("/api/auth/login", {
     method: "POST",
     body: JSON.stringify({ username, password }),
@@ -286,7 +322,9 @@ export async function listApiTokens(): Promise<ApiTokenInfo[]> {
   return request<ApiTokenInfo[]>("/api/auth/tokens");
 }
 
-export async function createApiToken(name: string): Promise<{ id: string; name: string; token: string }> {
+export async function createApiToken(
+  name: string,
+): Promise<{ id: string; name: string; token: string }> {
   return request("/api/auth/tokens", { method: "POST", body: JSON.stringify({ name }) });
 }
 

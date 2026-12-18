@@ -396,8 +396,17 @@ pub struct ExecListArgs {
     #[arg(long)]
     pub task_id: Option<String>,
 
+    /// Filter by status (success | failure | running | interrupted | skipped)
+    #[arg(long, value_parser = ["success", "failure", "running", "interrupted", "skipped"])]
+    pub status: Option<String>,
+
+    /// Page size (1..=200)
     #[arg(long, default_value = "50")]
     pub limit: u32,
+
+    /// Opaque cursor from a previous page's next_cursor
+    #[arg(long)]
+    pub cursor: Option<String>,
 }
 
 #[derive(Subcommand, Debug)]

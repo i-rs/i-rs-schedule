@@ -18,7 +18,9 @@ export function MaintenanceBanner() {
   return (
     <div className="flex items-center gap-2 border-b border-amber-500/30 bg-amber-500/10 px-4 py-2 text-sm text-amber-600 dark:text-amber-400">
       <AlertTriangle className="h-4 w-4 shrink-0" />
-      <span className="text-xs font-medium">{t("Maintenance mode is on — scheduled runs are paused.")}</span>
+      <span className="text-xs font-medium">
+        {t("Maintenance mode is on — scheduled runs are paused.")}
+      </span>
       <div className="flex-1" />
       <Button
         size="sm"

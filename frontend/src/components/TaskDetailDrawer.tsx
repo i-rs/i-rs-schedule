@@ -4,14 +4,34 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Skeleton } from "@/components/ui/skeleton";
-import { getTaskStats, listTaskExecutions, enableHook, disableHook, getHook, type Task, type TaskExecution } from "@/api";
+import {
+  getTaskStats,
+  enableHook,
+  disableHook,
+  getHook,
+  type Task,
+  type TaskExecution,
+} from "@/api";
 import { useApi } from "@/hooks/useApi";
+import { useExecutionFeed } from "@/hooks/useExecutionFeed";
 import { LiveTerminal } from "@/components/LiveTerminal";
 import { toast } from "@/hooks/useToast";
 import { statusText, t, tf, useLang } from "@/lib/i18n";
 import { timeAgo, fullTime } from "@/lib/time";
 import { fmtDuration } from "@/lib/duration";
-import { Globe, Terminal, Clock, Bell, Link2, ChevronDown, ChevronUp, Webhook, Copy, Check } from "lucide-react";
+import {
+  Globe,
+  Terminal,
+  Clock,
+  Bell,
+  Link2,
+  ChevronDown,
+  ChevronUp,
+  Webhook,
+  Copy,
+  Check,
+  Loader2,
+} from "lucide-react";
 
 function fmtMs(ms: number | null): string {
   if (ms == null) return "—";
@@ -31,13 +51,19 @@ function ExecutionRow({ e, onChanged }: { e: TaskExecution; onChanged: () => voi
           <span
             className={`h-2 w-2 shrink-0 rounded-full ${ok ? "bg-emerald-500" : running ? "bg-blue-500" : e.status === "skipped" ? "bg-amber-500" : "bg-destructive"} ${running ? "animate-pulse" : ""}`}
           />
-          <span className={`text-xs font-medium ${ok ? "text-emerald-500" : running ? "text-blue-500" : e.status === "skipped" ? "text-amber-500" : "text-destructive"}`}>
+          <span
+            className={`text-xs font-medium ${ok ? "text-emerald-500" : running ? "text-blue-500" : e.status === "skipped" ? "text-amber-500" : "text-destructive"}`}
+          >
             {statusText(e.status)}
           </span>
           {e.attempt > 0 && (
-            <span className="text-xs text-amber-500 tabular-nums">{tf("attempt {n}", { n: e.attempt + 1 })}</span>
+            <span className="text-xs text-amber-500 tabular-nums">
+              {tf("attempt {n}", { n: e.attempt + 1 })}
+            </span>
           )}
-          {e.http_status && <span className="text-xs text-muted-foreground tabular-nums">HTTP {e.http_status}</span>}
+          {e.http_status && (
+            <span className="text-xs text-muted-foreground tabular-nums">HTTP {e.http_status}</span>
+          )}
         </div>
         <div className="flex items-center gap-2 text-xs text-muted-foreground tabular-nums whitespace-nowrap">
           {e.finished_at && e.started_at && <span>{fmtDuration(e.started_at, e.finished_at)}</span>}
@@ -67,7 +93,6 @@ function ExecutionRow({ e, onChanged }: { e: TaskExecution; onChanged: () => voi
 
 export function TaskDetailDrawer({ task, onClose }: { task: Task | null; onClose: () => void }) {
   const [statusFilter, setStatusFilter] = useState("all");
-  const [limit, setLimit] = useState(20);
   const lang = useLang();
   void lang;
 
@@ -92,13 +117,22 @@ export function TaskDetailDrawer({ task, onClose }: { task: Task | null; onClose
     () => (task ? getTaskStats(task.id) : Promise.resolve(null)),
     [task?.id],
   );
-  const { data: execData, loading, reload } = useApi<TaskExecution[]>(
-    () => (task ? listTaskExecutions(task.id, limit) : Promise.resolve([])),
-    [task?.id, limit],
-  );
-  const execs = execData ?? [];
-  const visible = statusFilter === "all" ? execs : execs.filter((e) => e.status === statusFilter);
-  const atEnd = execs.length < limit;
+  const {
+    items: execs,
+    hasMore,
+    loading,
+    loadingMore,
+    error: execError,
+    loadMore,
+    reload: reloadExecs,
+  } = useExecutionFeed({
+    taskId: task?.id,
+    status: statusFilter,
+  });
+
+  useEffect(() => {
+    if (execError) toast.error(`${t("Failed to load executions: ")}${execError.message}`);
+  }, [execError]);
 
   const TypeIcon = task?.task_type.type === "http" ? Globe : Terminal;
 
@@ -109,7 +143,9 @@ export function TaskDetailDrawer({ task, onClose }: { task: Task | null; onClose
           <>
             <SheetHeader className="space-y-2 pb-0">
               <div className="flex items-center gap-2">
-                <span className={`flex h-7 w-7 items-center justify-center rounded-md ${task.task_type.type === "http" ? "bg-primary/10 text-primary" : "bg-violet-500/10 text-violet-500"}`}>
+                <span
+                  className={`flex h-7 w-7 items-center justify-center rounded-md ${task.task_type.type === "http" ? "bg-primary/10 text-primary" : "bg-violet-500/10 text-violet-500"}`}
+                >
                   <TypeIcon className="h-4 w-4" />
                 </span>
                 <SheetTitle className="text-lg">{task.name}</SheetTitle>
@@ -120,11 +156,19 @@ export function TaskDetailDrawer({ task, onClose }: { task: Task | null; onClose
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
                 <span className="inline-flex items-center gap-1">
                   <Clock className="h-3 w-3" />
-                  {task.schedule.type === "cron" ? task.schedule.expr : `${task.schedule.delay_secs}s`}
+                  {task.schedule.type === "cron"
+                    ? task.schedule.expr
+                    : `${task.schedule.delay_secs}s`}
                 </span>
                 <span>{task.timezone}</span>
-                <span>{t("Timeout (s)")} {task.timeout_secs}</span>
-                {task.max_retries > 0 && <span>{t("Retries")} {task.max_retries}</span>}
+                <span>
+                  {t("Timeout (s)")} {task.timeout_secs}
+                </span>
+                {task.max_retries > 0 && (
+                  <span>
+                    {t("Retries")} {task.max_retries}
+                  </span>
+                )}
                 {task.notify_type !== "none" && (
                   <span className="inline-flex items-center gap-1 text-amber-500">
                     <Bell className="h-3 w-3" /> {task.notify_type}
@@ -136,7 +180,10 @@ export function TaskDetailDrawer({ task, onClose }: { task: Task | null; onClose
                   </span>
                 )}
                 {(task.tags ?? []).map((tag) => (
-                  <span key={tag} className="rounded-full px-1.5 py-px text-[10px] font-medium bg-primary/10 text-primary">
+                  <span
+                    key={tag}
+                    className="rounded-full px-1.5 py-px text-[10px] font-medium bg-primary/10 text-primary"
+                  >
                     {tag}
                   </span>
                 ))}
@@ -148,17 +195,31 @@ export function TaskDetailDrawer({ task, onClose }: { task: Task | null; onClose
               <div className="grid grid-cols-3 gap-2">
                 {[
                   { label: t("Total runs"), value: String(stats?.total ?? 0) },
-                  { label: t("Success"), value: String(stats?.success ?? 0), cls: "text-emerald-500" },
-                  { label: t("Failed"), value: String(stats?.failure ?? 0), cls: "text-destructive" },
+                  {
+                    label: t("Success"),
+                    value: String(stats?.success ?? 0),
+                    cls: "text-emerald-500",
+                  },
+                  {
+                    label: t("Failed"),
+                    value: String(stats?.failure ?? 0),
+                    cls: "text-destructive",
+                  },
                 ].map((s) => (
-                  <div key={s.label} className="rounded-lg border border-border/50 p-2.5 text-center">
-                    <div className={`text-xl font-semibold tabular-nums ${s.cls ?? ""}`}>{s.value}</div>
+                  <div
+                    key={s.label}
+                    className="rounded-lg border border-border/50 p-2.5 text-center"
+                  >
+                    <div className={`text-xl font-semibold tabular-nums ${s.cls ?? ""}`}>
+                      {s.value}
+                    </div>
                     <div className="text-[10px] text-muted-foreground mt-0.5">{s.label}</div>
                   </div>
                 ))}
               </div>
               <div className="text-xs text-muted-foreground -mt-3">
-                {t("Avg duration")}: <span className="tabular-nums">{fmtMs(stats?.avg_duration_ms ?? null)}</span>
+                {t("Avg duration")}:{" "}
+                <span className="tabular-nums">{fmtMs(stats?.avg_duration_ms ?? null)}</span>
               </div>
 
               {/* Webhook 触发 */}
@@ -168,7 +229,9 @@ export function TaskDetailDrawer({ task, onClose }: { task: Task | null; onClose
                     <Webhook className="h-3.5 w-3.5" /> {t("Webhook trigger")}
                   </p>
                   {hookState?.enabled && !hookUrl && (
-                    <span className="text-[10px] text-emerald-500 font-medium">● {t("Enabled")}</span>
+                    <span className="text-[10px] text-emerald-500 font-medium">
+                      ● {t("Enabled")}
+                    </span>
                   )}
                 </div>
                 {hookUrl ? (
@@ -177,7 +240,9 @@ export function TaskDetailDrawer({ task, onClose }: { task: Task | null; onClose
                       {t("Copy this URL now — the secret is shown only once.")}
                     </p>
                     <div className="flex items-center gap-1.5 min-w-0">
-                      <code className="text-[10px] font-mono truncate flex-1 break-all">{hookUrl}</code>
+                      <code className="text-[10px] font-mono truncate flex-1 break-all">
+                        {hookUrl}
+                      </code>
                       <button
                         title={t("Copy")}
                         onClick={async () => {
@@ -187,7 +252,11 @@ export function TaskDetailDrawer({ task, onClose }: { task: Task | null; onClose
                         }}
                         className="shrink-0 text-muted-foreground hover:text-foreground cursor-pointer"
                       >
-                        {hookCopied ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}
+                        {hookCopied ? (
+                          <Check className="h-3.5 w-3.5 text-emerald-500" />
+                        ) : (
+                          <Copy className="h-3.5 w-3.5" />
+                        )}
                       </button>
                     </div>
                   </div>
@@ -239,7 +308,9 @@ export function TaskDetailDrawer({ task, onClose }: { task: Task | null; onClose
                   </div>
                 )}
                 <p className="text-[10px] text-muted-foreground">
-                  {t("POST to this URL to run the task. Use {{event.body}} / {{event.query.x}} in the command.")}
+                  {t(
+                    "POST to this URL to run the task. Use {{event.body}} / {{event.query.x}} in the command.",
+                  )}
                 </p>
               </div>
 
@@ -249,35 +320,57 @@ export function TaskDetailDrawer({ task, onClose }: { task: Task | null; onClose
                   <p className="text-sm font-medium">{t("Recent Executions")}</p>
                   <Tabs value={statusFilter} onValueChange={setStatusFilter}>
                     <TabsList className="h-7">
-                      <TabsTrigger value="all" className="text-xs px-2">{t("All")}</TabsTrigger>
-                      <TabsTrigger value="success" className="text-xs px-2">{t("Success")}</TabsTrigger>
-                      <TabsTrigger value="failure" className="text-xs px-2">{t("Failure")}</TabsTrigger>
-                      <TabsTrigger value="skipped" className="text-xs px-2">{t("Skipped")}</TabsTrigger>
+                      <TabsTrigger value="all" className="text-xs px-2">
+                        {t("All")}
+                      </TabsTrigger>
+                      <TabsTrigger value="success" className="text-xs px-2">
+                        {t("Success")}
+                      </TabsTrigger>
+                      <TabsTrigger value="failure" className="text-xs px-2">
+                        {t("Failure")}
+                      </TabsTrigger>
+                      <TabsTrigger value="skipped" className="text-xs px-2">
+                        {t("Skipped")}
+                      </TabsTrigger>
                     </TabsList>
                   </Tabs>
                 </div>
                 {loading ? (
                   <div className="space-y-2">
-                    {[1, 2, 3].map((i) => <Skeleton key={i} className="h-14" />)}
+                    {[1, 2, 3].map((i) => (
+                      <Skeleton key={i} className="h-14" />
+                    ))}
                   </div>
-                ) : visible.length === 0 ? (
-                  <p className="text-xs text-muted-foreground py-6 text-center">{t("No executions yet.")}</p>
+                ) : execs.length === 0 ? (
+                  <p className="text-xs text-muted-foreground py-6 text-center">
+                    {t("No executions yet.")}
+                  </p>
                 ) : (
                   <div className="space-y-2">
-                    {visible.map((e) => (
+                    {execs.map((e) => (
                       <ExecutionRow
                         key={e.id}
                         e={e}
                         onChanged={() => {
-                          reload();
+                          void reloadExecs();
                           statsReload();
                         }}
                       />
                     ))}
-                    {!atEnd && (
+                    {hasMore && (
                       <div className="flex justify-center pt-1">
-                        <Button variant="outline" size="sm" onClick={() => setLimit((l) => l + 20)} disabled={loading}>
-                          <ChevronDown className="h-4 w-4" /> {t("Load More")}
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => void loadMore()}
+                          disabled={loadingMore}
+                        >
+                          {loadingMore ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : (
+                            <ChevronDown className="h-4 w-4" />
+                          )}{" "}
+                          {t("Load More")}
                         </Button>
                       </div>
                     )}

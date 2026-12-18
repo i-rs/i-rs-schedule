@@ -28,7 +28,7 @@
 
 @theme inline {
   --font-heading: var(--font-sans);
-  --font-sans: 'Geist Variable', sans-serif;
+  --font-sans: "Geist Variable", sans-serif;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -165,8 +165,7 @@
     height: 420px;
     pointer-events: none;
     z-index: 0;
-    background:
-      radial-gradient(60% 100% at 50% 0%, var(--primary) 0%, transparent 70%);
+    background: radial-gradient(60% 100% at 50% 0%, var(--primary) 0%, transparent 70%);
     opacity: 0.12;
   }
   /* 内容层位于光晕之上 */

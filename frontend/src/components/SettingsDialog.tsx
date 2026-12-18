@@ -1,5 +1,11 @@
 import { useEffect, useState } from "react";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -8,7 +14,13 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Switch } from "@/components/ui/switch";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Field, FieldContent, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
+import {
+  Field,
+  FieldContent,
+  FieldDescription,
+  FieldGroup,
+  FieldLabel,
+} from "@/components/ui/field";
 import {
   Empty,
   EmptyDescription,
@@ -39,7 +51,13 @@ import { t } from "@/lib/i18n";
 import { Plus, Trash2, Inbox, ShieldCheck } from "lucide-react";
 
 /** 设置对话框:Token / 审计 / 变量 / 会话 + 维护模式。 */
-export function SettingsDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+export function SettingsDialog({
+  open,
+  onOpenChange,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
   const [tokens, setTokens] = useState<ApiTokenInfo[]>([]);
   const [audit, setAudit] = useState<AuditEntry[]>([]);
   const [newName, setNewName] = useState("");
@@ -58,7 +76,9 @@ export function SettingsDialog({ open, onOpenChange }: { open: boolean; onOpenCh
       setAudit(await listAudit(50));
       setMaintenanceState((await getMaintenance()).enabled);
       setVars(await listVars());
-      listSessions().then(setSessions).catch(() => {});
+      listSessions()
+        .then(setSessions)
+        .catch(() => {});
     } catch (e) {
       toast.error(e instanceof Error ? e.message : String(e));
     }
@@ -107,14 +127,18 @@ export function SettingsDialog({ open, onOpenChange }: { open: boolean; onOpenCh
       <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>{t("Settings")}</DialogTitle>
-          <DialogDescription>{t("API tokens, variables, sessions, and audit trail.")}</DialogDescription>
+          <DialogDescription>
+            {t("API tokens, variables, sessions, and audit trail.")}
+          </DialogDescription>
         </DialogHeader>
 
         <div className="rounded-lg border p-3">
           <Field orientation="horizontal">
             <FieldContent>
               <FieldLabel htmlFor="settings-maintenance">{t("Maintenance mode")}</FieldLabel>
-              <FieldDescription>{t("Pause all scheduled runs; manual runs are unaffected.")}</FieldDescription>
+              <FieldDescription>
+                {t("Pause all scheduled runs; manual runs are unaffected.")}
+              </FieldDescription>
             </FieldContent>
             <Switch
               id="settings-maintenance"
@@ -127,10 +151,18 @@ export function SettingsDialog({ open, onOpenChange }: { open: boolean; onOpenCh
 
         <Tabs defaultValue="tokens" className="gap-3">
           <TabsList className="w-full">
-            <TabsTrigger value="tokens" className="flex-1">{t("API Tokens")}</TabsTrigger>
-            <TabsTrigger value="vars" className="flex-1">{t("Variables")}</TabsTrigger>
-            <TabsTrigger value="sessions" className="flex-1">{t("Sessions")}</TabsTrigger>
-            <TabsTrigger value="audit" className="flex-1">{t("Audit Log")}</TabsTrigger>
+            <TabsTrigger value="tokens" className="flex-1">
+              {t("API Tokens")}
+            </TabsTrigger>
+            <TabsTrigger value="vars" className="flex-1">
+              {t("Variables")}
+            </TabsTrigger>
+            <TabsTrigger value="sessions" className="flex-1">
+              {t("Sessions")}
+            </TabsTrigger>
+            <TabsTrigger value="audit" className="flex-1">
+              {t("Audit Log")}
+            </TabsTrigger>
           </TabsList>
 
           <TabsContent value="tokens" className="space-y-3">
@@ -149,7 +181,9 @@ export function SettingsDialog({ open, onOpenChange }: { open: boolean; onOpenCh
             {minted && (
               <Alert className="border-emerald-500/40 bg-emerald-500/10">
                 <ShieldCheck />
-                <AlertTitle>{t("Token created — copy it now, it will not be shown again")}</AlertTitle>
+                <AlertTitle>
+                  {t("Token created — copy it now, it will not be shown again")}
+                </AlertTitle>
                 <AlertDescription className="break-all font-mono text-xs text-muted-foreground">
                   {minted}
                 </AlertDescription>
@@ -160,18 +194,30 @@ export function SettingsDialog({ open, onOpenChange }: { open: boolean; onOpenCh
                 {tokens.length === 0 ? (
                   <Empty className="border-0 p-6">
                     <EmptyHeader>
-                      <EmptyMedia variant="icon"><Inbox /></EmptyMedia>
+                      <EmptyMedia variant="icon">
+                        <Inbox />
+                      </EmptyMedia>
                       <EmptyTitle>{t("No tokens")}</EmptyTitle>
                     </EmptyHeader>
                   </Empty>
                 ) : (
                   tokens.map((tok) => (
-                    <div key={tok.id} className="flex items-center justify-between gap-2 rounded-md border px-2.5 py-2">
+                    <div
+                      key={tok.id}
+                      className="flex items-center justify-between gap-2 rounded-md border px-2.5 py-2"
+                    >
                       <div className="min-w-0">
                         <p className="truncate text-sm">{tok.name}</p>
-                        <p className="text-xs text-muted-foreground tabular-nums">{timeAgo(tok.created_at)}</p>
+                        <p className="text-xs text-muted-foreground tabular-nums">
+                          {timeAgo(tok.created_at)}
+                        </p>
                       </div>
-                      <Button size="icon-sm" variant="ghost" onClick={() => revoke(tok.id)} title={t("Revoke")}>
+                      <Button
+                        size="icon-sm"
+                        variant="ghost"
+                        onClick={() => revoke(tok.id)}
+                        title={t("Revoke")}
+                      >
                         <Trash2 className="text-destructive" />
                       </Button>
                     </div>
@@ -205,7 +251,9 @@ export function SettingsDialog({ open, onOpenChange }: { open: boolean; onOpenCh
                     checked={varSecret}
                     onCheckedChange={(checked) => setVarSecret(checked)}
                   />
-                  <FieldLabel htmlFor="var-secret" className="font-normal">{t("Secret")}</FieldLabel>
+                  <FieldLabel htmlFor="var-secret" className="font-normal">
+                    {t("Secret")}
+                  </FieldLabel>
                 </Field>
                 <Button
                   size="sm"
@@ -225,19 +273,26 @@ export function SettingsDialog({ open, onOpenChange }: { open: boolean; onOpenCh
                 </Button>
               </div>
             </FieldGroup>
-            <FieldDescription>{t("Use {{var.key}} in shell commands and HTTP fields.")}</FieldDescription>
+            <FieldDescription>
+              {t("Use {{var.key}} in shell commands and HTTP fields.")}
+            </FieldDescription>
             <ScrollArea className="h-56 rounded-lg border">
               <div className="space-y-2 p-2">
                 {vars.length === 0 ? (
                   <Empty className="border-0 p-6">
                     <EmptyHeader>
-                      <EmptyMedia variant="icon"><Inbox /></EmptyMedia>
+                      <EmptyMedia variant="icon">
+                        <Inbox />
+                      </EmptyMedia>
                       <EmptyTitle>{t("No variables")}</EmptyTitle>
                     </EmptyHeader>
                   </Empty>
                 ) : (
                   vars.map((v) => (
-                    <div key={v.key} className="flex items-center justify-between gap-2 rounded-md border px-2.5 py-2">
+                    <div
+                      key={v.key}
+                      className="flex items-center justify-between gap-2 rounded-md border px-2.5 py-2"
+                    >
                       <div className="flex min-w-0 items-center gap-2">
                         <code className="font-mono text-xs">{v.key}</code>
                         {v.is_secret && <Badge variant="secondary">{t("Secret")}</Badge>}
@@ -276,7 +331,9 @@ export function SettingsDialog({ open, onOpenChange }: { open: boolean; onOpenCh
                 {sessions.length === 0 ? (
                   <Empty className="border-0 p-6">
                     <EmptyHeader>
-                      <EmptyMedia variant="icon"><Inbox /></EmptyMedia>
+                      <EmptyMedia variant="icon">
+                        <Inbox />
+                      </EmptyMedia>
                       <EmptyTitle>{t("No active sessions")}</EmptyTitle>
                     </EmptyHeader>
                   </Empty>
@@ -324,17 +381,28 @@ export function SettingsDialog({ open, onOpenChange }: { open: boolean; onOpenCh
                 {audit.length === 0 ? (
                   <Empty className="border-0 p-6">
                     <EmptyHeader>
-                      <EmptyMedia variant="icon"><Inbox /></EmptyMedia>
+                      <EmptyMedia variant="icon">
+                        <Inbox />
+                      </EmptyMedia>
                       <EmptyTitle>{t("No audit entries")}</EmptyTitle>
-                      <EmptyDescription>{t("Actions will appear here as you use the app.")}</EmptyDescription>
+                      <EmptyDescription>
+                        {t("Actions will appear here as you use the app.")}
+                      </EmptyDescription>
                     </EmptyHeader>
                   </Empty>
                 ) : (
                   audit.map((a, i) => (
-                    <div key={i} className="flex items-center justify-between gap-2 rounded-md border px-2.5 py-2 text-xs">
+                    <div
+                      key={i}
+                      className="flex items-center justify-between gap-2 rounded-md border px-2.5 py-2 text-xs"
+                    >
                       <span className="font-medium">{t(a.action)}</span>
-                      <span className="max-w-[45%] truncate text-muted-foreground">{a.summary}</span>
-                      <span className="whitespace-nowrap text-muted-foreground/70 tabular-nums">{timeAgo(a.ts)}</span>
+                      <span className="max-w-[45%] truncate text-muted-foreground">
+                        {a.summary}
+                      </span>
+                      <span className="whitespace-nowrap text-muted-foreground/70 tabular-nums">
+                        {timeAgo(a.ts)}
+                      </span>
                     </div>
                   ))
                 )}

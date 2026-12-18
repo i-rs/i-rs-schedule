@@ -25,7 +25,14 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { listTasks, listExecutions, dailyStats, type Task, type TaskExecution, type DailyStat } from "@/api";
+import {
+  listTasks,
+  listExecutions,
+  dailyStats,
+  type Task,
+  type TaskExecution,
+  type DailyStat,
+} from "@/api";
 import { toast } from "@/hooks/useToast";
 import { useApi } from "@/hooks/useApi";
 import { useEvents } from "@/hooks/useEvents";
@@ -42,7 +49,12 @@ import {
 
 export default function Dashboard() {
   const { data, loading, error, reload } = useApi<[Task[], TaskExecution[], DailyStat[]]>(
-    () => Promise.all([listTasks(), listExecutions(undefined, 20), dailyStats()]),
+    () =>
+      Promise.all([
+        listTasks(),
+        listExecutions({ limit: 20 }).then((page) => page.items),
+        dailyStats(),
+      ]),
     [],
   );
 
@@ -162,8 +174,18 @@ export default function Dashboard() {
               <YAxis yAxisId="counts" hide />
               <YAxis yAxisId="ms" orientation="right" hide />
               <ChartTooltip content={<ChartTooltipContent />} />
-              <Bar dataKey="success" stackId="a" fill="var(--color-success)" radius={[2, 2, 0, 0]} />
-              <Bar dataKey="failure" stackId="a" fill="var(--color-failure)" radius={[2, 2, 0, 0]} />
+              <Bar
+                dataKey="success"
+                stackId="a"
+                fill="var(--color-success)"
+                radius={[2, 2, 0, 0]}
+              />
+              <Bar
+                dataKey="failure"
+                stackId="a"
+                fill="var(--color-failure)"
+                radius={[2, 2, 0, 0]}
+              />
               <Line
                 yAxisId="ms"
                 type="monotone"
@@ -176,7 +198,9 @@ export default function Dashboard() {
             </BarChart>
           </ChartContainer>
           {daily.every((d) => d.success + d.failure === 0) && (
-            <p className="mt-2 text-xs text-muted-foreground">{t("No executions in the last 14 days.")}</p>
+            <p className="mt-2 text-xs text-muted-foreground">
+              {t("No executions in the last 14 days.")}
+            </p>
           )}
         </CardContent>
       </Card>
@@ -194,7 +218,9 @@ export default function Dashboard() {
                   <Inbox />
                 </EmptyMedia>
                 <EmptyTitle>{t("No executions yet.")}</EmptyTitle>
-                <EmptyDescription>{t("Tasks will appear here once they start running.")}</EmptyDescription>
+                <EmptyDescription>
+                  {t("Tasks will appear here once they start running.")}
+                </EmptyDescription>
               </EmptyHeader>
             </Empty>
           ) : (
@@ -213,9 +239,13 @@ export default function Dashboard() {
                   return (
                     <TableRow key={e.id}>
                       <TableCell className="pl-4">
-                        <Badge variant={ok ? "secondary" : "destructive"}>{statusText(e.status)}</Badge>
+                        <Badge variant={ok ? "secondary" : "destructive"}>
+                          {statusText(e.status)}
+                        </Badge>
                       </TableCell>
-                      <TableCell className="max-w-60 truncate font-medium">{taskName(e.task_id)}</TableCell>
+                      <TableCell className="max-w-60 truncate font-medium">
+                        {taskName(e.task_id)}
+                      </TableCell>
                       <TableCell className="hidden font-mono text-xs text-muted-foreground sm:table-cell">
                         {e.http_status ?? "—"}
                       </TableCell>

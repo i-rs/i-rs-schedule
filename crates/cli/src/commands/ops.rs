@@ -10,6 +10,12 @@ pub(super) async fn exec(cmd: ExecCmd, client: &ApiClient) -> Result<()> {
             if let Some(task_id) = args.task_id {
                 path.push_str(&format!("&task_id={task_id}"));
             }
+            if let Some(status) = args.status {
+                path.push_str(&format!("&status={status}"));
+            }
+            if let Some(cursor) = args.cursor {
+                path.push_str(&format!("&cursor={cursor}"));
+            }
             let val = client.get(&path).await?;
             print_json(&val)
         }

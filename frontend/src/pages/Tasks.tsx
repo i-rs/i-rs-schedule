@@ -4,12 +4,39 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Switch } from "@/components/ui/switch";
 import {
@@ -181,10 +208,13 @@ export default function Tasks() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [tagFilter, setTagFilter] = useState("all");
   const [batchBusy, setBatchBusy] = useState(false);
-  const tasks = tagFilter === "all" ? allTasks : allTasks.filter((t) => (t.tags ?? []).includes(tagFilter));
+  const tasks =
+    tagFilter === "all" ? allTasks : allTasks.filter((t) => (t.tags ?? []).includes(tagFilter));
   const allTags = [...new Set(allTasks.flatMap((t) => t.tags ?? []))].sort();
   const otherTasks = allTasks.filter((t) => t.id !== editingId);
-  const [cronPreviewState, setCronPreviewState] = useState<{ times: string[] } | { error: string } | null>(null);
+  const [cronPreviewState, setCronPreviewState] = useState<
+    { times: string[] } | { error: string } | null
+  >(null);
   const [testingNotify, setTestingNotify] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
@@ -231,16 +261,25 @@ export default function Tasks() {
       name: form.name,
       task_type: form.task_type,
       schedule_type: form.schedule_type,
-      ...(form.schedule_type === "cron" ? { cron_expr: form.cron_expr } : { delay_secs: parseInt(form.delay_secs) || 0 }),
+      ...(form.schedule_type === "cron"
+        ? { cron_expr: form.cron_expr }
+        : { delay_secs: parseInt(form.delay_secs) || 0 }),
       ...(form.task_type === "http"
-        ? { http_method: form.http_method, http_url: form.http_url, http_body: form.http_body || undefined }
+        ? {
+            http_method: form.http_method,
+            http_url: form.http_url,
+            http_body: form.http_body || undefined,
+          }
         : { shell_cmd: form.shell_cmd }),
       timezone: form.timezone,
       timeout_secs: parseInt(form.timeout_secs) || 30,
       max_retries: parseInt(form.max_retries) || 0,
       max_concurrent: parseInt(form.max_concurrent) || 0,
       trigger_task_ids: form.trigger_task_ids,
-      tags: form.tags.split(",").map((s) => s.trim()).filter(Boolean),
+      tags: form.tags
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean),
       missed_alert: form.missed_alert,
       catchup: form.catchup,
       trigger_on: form.trigger_on,
@@ -322,7 +361,11 @@ export default function Tasks() {
         ? { cron_expr: src.schedule.expr }
         : { delay_secs: src.schedule.delay_secs }),
       ...(src.task_type.type === "http"
-        ? { http_method: src.task_type.method, http_url: src.task_type.url, http_body: src.task_type.body ?? undefined }
+        ? {
+            http_method: src.task_type.method,
+            http_url: src.task_type.url,
+            http_body: src.task_type.body ?? undefined,
+          }
         : { shell_cmd: src.task_type.cmd }),
       timezone: src.timezone,
       timeout_secs: src.timeout_secs,
@@ -394,7 +437,9 @@ export default function Tasks() {
             <SelectContent>
               <SelectItem value="all">{tr("All tags")}</SelectItem>
               {allTags.map((tag) => (
-                <SelectItem key={tag} value={tag}>{tag}</SelectItem>
+                <SelectItem key={tag} value={tag}>
+                  {tag}
+                </SelectItem>
               ))}
             </SelectContent>
           </Select>
@@ -426,7 +471,9 @@ export default function Tasks() {
             onClick={async () => {
               try {
                 const data = await exportTasks();
-                const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+                const blob = new Blob([JSON.stringify(data, null, 2)], {
+                  type: "application/json",
+                });
                 const url = URL.createObjectURL(blob);
                 const a = document.createElement("a");
                 a.href = url;
@@ -443,7 +490,13 @@ export default function Tasks() {
           <Button variant="outline" size="sm" onClick={() => importFileRef.current?.click()}>
             <Upload /> {tr("Import")}
           </Button>
-          <Button size="icon-sm" variant="outline" onClick={load} disabled={loading} title={tr("Refresh")}>
+          <Button
+            size="icon-sm"
+            variant="outline"
+            onClick={load}
+            disabled={loading}
+            title={tr("Refresh")}
+          >
             <RefreshCw className={loading ? "animate-spin" : ""} />
           </Button>
           <Button size="sm" onClick={openCreate}>
@@ -454,12 +507,24 @@ export default function Tasks() {
 
       {selected.size > 0 && (
         <Alert className="grid-cols-[1fr_auto] items-center gap-2 py-2">
-          <AlertTitle className="mb-0 text-sm tabular-nums">{tf("{n} selected", { n: selected.size })}</AlertTitle>
+          <AlertTitle className="mb-0 text-sm tabular-nums">
+            {tf("{n} selected", { n: selected.size })}
+          </AlertTitle>
           <div className="flex flex-wrap items-center gap-2">
-            <Button size="sm" variant="outline" disabled={batchBusy} onClick={() => runBatch("enable", "Enabled")}>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={batchBusy}
+              onClick={() => runBatch("enable", "Enabled")}
+            >
               <Play /> {tr("Enable")}
             </Button>
-            <Button size="sm" variant="outline" disabled={batchBusy} onClick={() => runBatch("disable", "Disabled")}>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={batchBusy}
+              onClick={() => runBatch("disable", "Disabled")}
+            >
               <Square /> {tr("Disable")}
             </Button>
             <Button
@@ -567,11 +632,17 @@ export default function Tasks() {
                           <div className="min-w-0 space-y-0.5">
                             <div className="flex items-center gap-1.5">
                               <span className="truncate font-medium">{t.name}</span>
-                              {t.notify_type !== "none" && <Bell className="size-3 shrink-0 text-amber-500" />}
-                              {t.trigger_task_ids.length > 0 && <Link2 className="size-3 shrink-0 text-sky-500" />}
+                              {t.notify_type !== "none" && (
+                                <Bell className="size-3 shrink-0 text-amber-500" />
+                              )}
+                              {t.trigger_task_ids.length > 0 && (
+                                <Link2 className="size-3 shrink-0 text-sky-500" />
+                              )}
                             </div>
                             <div className="flex items-center gap-1">
-                              <span className="truncate font-mono text-xs text-muted-foreground">{url}</span>
+                              <span className="truncate font-mono text-xs text-muted-foreground">
+                                {url}
+                              </span>
                               <Button
                                 size="icon-xs"
                                 variant="ghost"
@@ -581,7 +652,11 @@ export default function Tasks() {
                                   copyUrl(t);
                                 }}
                               >
-                                {copiedId === t.id ? <Check className="text-emerald-500" /> : <Copy />}
+                                {copiedId === t.id ? (
+                                  <Check className="text-emerald-500" />
+                                ) : (
+                                  <Copy />
+                                )}
                               </Button>
                             </div>
                           </div>
@@ -594,7 +669,9 @@ export default function Tasks() {
                         <div className="flex flex-col items-start gap-1">
                           <Badge variant="outline" className="font-mono text-[10px]">
                             <Clock />
-                            {t.schedule.type === "cron" ? t.schedule.expr : `${t.schedule.delay_secs}s`}
+                            {t.schedule.type === "cron"
+                              ? t.schedule.expr
+                              : `${t.schedule.delay_secs}s`}
                           </Badge>
                           {t.next_run_at && t.enabled && (
                             <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
@@ -607,7 +684,9 @@ export default function Tasks() {
                       <TableCell className="hidden whitespace-normal lg:table-cell">
                         <div className="flex flex-wrap gap-1">
                           {(t.tags ?? []).map((tag) => (
-                            <Badge key={tag} variant="secondary">{tag}</Badge>
+                            <Badge key={tag} variant="secondary">
+                              {tag}
+                            </Badge>
                           ))}
                         </div>
                       </TableCell>
@@ -626,8 +705,15 @@ export default function Tasks() {
                             <DropdownMenuGroup>
                               <DropdownMenuLabel className="truncate">{t.name}</DropdownMenuLabel>
                               <DropdownMenuSeparator />
-                              <DropdownMenuItem disabled={runningId === t.id} onClick={() => runTaskNow(t.id)}>
-                                {runningId === t.id ? <Loader2 className="animate-spin" /> : <Zap />}
+                              <DropdownMenuItem
+                                disabled={runningId === t.id}
+                                onClick={() => runTaskNow(t.id)}
+                              >
+                                {runningId === t.id ? (
+                                  <Loader2 className="animate-spin" />
+                                ) : (
+                                  <Zap />
+                                )}
                                 {tr("Run Now")}
                               </DropdownMenuItem>
                               <DropdownMenuItem
@@ -649,7 +735,10 @@ export default function Tasks() {
                               </DropdownMenuItem>
                             </DropdownMenuGroup>
                             <DropdownMenuSeparator />
-                            <DropdownMenuItem variant="destructive" onClick={() => setDeleteTarget(t)}>
+                            <DropdownMenuItem
+                              variant="destructive"
+                              onClick={() => setDeleteTarget(t)}
+                            >
                               <Trash2 /> {tr("Delete")}
                             </DropdownMenuItem>
                           </DropdownMenuContent>
@@ -665,7 +754,10 @@ export default function Tasks() {
       )}
 
       <Sheet open={showDialog} onOpenChange={setShowDialog}>
-        <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 data-[side=right]:sm:max-w-xl">
+        <SheetContent
+          side="right"
+          className="flex w-full flex-col gap-0 p-0 data-[side=right]:sm:max-w-xl"
+        >
           <SheetHeader className="border-b px-4 py-4 pr-12">
             <SheetTitle>{editingId ? tr("Edit Task") : tr("Create Task")}</SheetTitle>
             <SheetDescription>
@@ -771,7 +863,9 @@ export default function Tasks() {
                       <FieldLabel>{tr("Schedule")}</FieldLabel>
                       <Select
                         value={form.schedule_type}
-                        onValueChange={(v) => setForm({ ...form, schedule_type: v as "cron" | "once" })}
+                        onValueChange={(v) =>
+                          setForm({ ...form, schedule_type: v as "cron" | "once" })
+                        }
                       >
                         <SelectTrigger className="w-full">
                           <SelectValue />
@@ -784,13 +878,18 @@ export default function Tasks() {
                     </Field>
                     <Field>
                       <FieldLabel>{tr("Timezone")}</FieldLabel>
-                      <Select value={form.timezone} onValueChange={(v) => setForm({ ...form, timezone: v || "UTC" })}>
+                      <Select
+                        value={form.timezone}
+                        onValueChange={(v) => setForm({ ...form, timezone: v || "UTC" })}
+                      >
                         <SelectTrigger className="w-full">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
                           {timezones.map((z) => (
-                            <SelectItem key={z} value={z}>{z}</SelectItem>
+                            <SelectItem key={z} value={z}>
+                              {z}
+                            </SelectItem>
                           ))}
                         </SelectContent>
                       </Select>
@@ -812,7 +911,11 @@ export default function Tasks() {
                           variant="outline"
                           size="sm"
                           className="flex-wrap"
-                          value={cronPresets.some((p) => p.expr === form.cron_expr) ? [form.cron_expr] : []}
+                          value={
+                            cronPresets.some((p) => p.expr === form.cron_expr)
+                              ? [form.cron_expr]
+                              : []
+                          }
                           onValueChange={(values) => {
                             const expr = values[0];
                             if (expr) setForm((f) => ({ ...f, cron_expr: expr }));
@@ -846,10 +949,15 @@ export default function Tasks() {
                       )}
 
                       <details className="text-xs text-muted-foreground">
-                        <summary className="cursor-pointer hover:text-foreground">{tr("Cron reference")}</summary>
+                        <summary className="cursor-pointer hover:text-foreground">
+                          {tr("Cron reference")}
+                        </summary>
                         <div className="mt-2 overflow-x-auto rounded-lg border bg-muted/50 p-3">
                           <p className="mb-2">
-                            {tr("Format")}: <code className="rounded bg-muted px-1">sec min hour dom month dow</code>
+                            {tr("Format")}:{" "}
+                            <code className="rounded bg-muted px-1">
+                              sec min hour dom month dow
+                            </code>
                           </p>
                           <Table>
                             <TableHeader>
@@ -937,7 +1045,9 @@ export default function Tasks() {
                     <FieldLabel>{tr("Trigger chain")}</FieldLabel>
                     <Select
                       value={form.trigger_on}
-                      onValueChange={(v) => setForm({ ...form, trigger_on: v as TaskForm["trigger_on"] })}
+                      onValueChange={(v) =>
+                        setForm({ ...form, trigger_on: v as TaskForm["trigger_on"] })
+                      }
                     >
                       <SelectTrigger className="w-48">
                         <SelectValue />
@@ -973,7 +1083,9 @@ export default function Tasks() {
                         </div>
                       </ScrollArea>
                     )}
-                    <FieldDescription>{tr("Run the selected tasks when this task finishes.")}</FieldDescription>
+                    <FieldDescription>
+                      {tr("Run the selected tasks when this task finishes.")}
+                    </FieldDescription>
                   </Field>
 
                   <Field orientation="horizontal">
@@ -1015,7 +1127,9 @@ export default function Tasks() {
                     <FieldLabel>{tr("Notification")}</FieldLabel>
                     <Select
                       value={form.notify_type}
-                      onValueChange={(v) => setForm({ ...form, notify_type: v as TaskForm["notify_type"] })}
+                      onValueChange={(v) =>
+                        setForm({ ...form, notify_type: v as TaskForm["notify_type"] })
+                      }
                     >
                       <SelectTrigger className="w-48">
                         <SelectValue />
@@ -1098,7 +1212,9 @@ export default function Tasks() {
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setDeleteTarget(null)}>{tr("Cancel")}</Button>
+            <Button variant="outline" onClick={() => setDeleteTarget(null)}>
+              {tr("Cancel")}
+            </Button>
             <Button
               variant="destructive"
               onClick={() => {

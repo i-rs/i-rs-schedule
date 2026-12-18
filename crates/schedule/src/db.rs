@@ -87,6 +87,30 @@ pub struct TaskExecution {
     pub finished_at: Option<String>,
 }
 
+/// Keyset 分页游标:上一页最后一条的 (`started_at`, `id`)。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExecCursor {
+    pub started_at: String,
+    pub id: String,
+}
+
+impl ExecCursor {
+    pub fn encode(started_at: &str, id: &str) -> String {
+        format!("{started_at}_{id}")
+    }
+
+    pub fn decode(raw: &str) -> Option<Self> {
+        let (started_at, id) = raw.split_once('_')?;
+        if started_at.is_empty() || id.is_empty() || started_at.len() > 40 || id.len() > 64 {
+            return None;
+        }
+        Some(Self {
+            started_at: started_at.to_string(),
+            id: id.to_string(),
+        })
+    }
+}
+
 impl Task {
     pub fn new(name: String, task_type: TaskType, schedule: ScheduleConfig) -> Self {
         let now = now_iso();
@@ -341,6 +365,8 @@ impl Db {
 
             CREATE INDEX IF NOT EXISTS idx_task_executions_task_id ON task_executions(task_id);
             CREATE INDEX IF NOT EXISTS idx_task_executions_started_at ON task_executions(started_at);
+            CREATE INDEX IF NOT EXISTS idx_task_executions_started_id ON task_executions(started_at, id);
+            CREATE INDEX IF NOT EXISTS idx_task_executions_task_started ON task_executions(task_id, started_at, id);
             ",
         )
         .context("init sqlite schema")?;
@@ -738,29 +764,58 @@ impl Db {
         .await
     }
 
+    /// 游标分页:按 `started_at DESC, id DESC` 稳定排序,返回 (当前页, 是否还有更多)。
     pub async fn list_executions(
         &self,
         task_id: Option<&str>,
-        limit: Option<u32>,
-    ) -> anyhow::Result<Vec<TaskExecution>> {
+        status: Option<&str>,
+        limit: u32,
+        cursor: Option<ExecCursor>,
+    ) -> anyhow::Result<(Vec<TaskExecution>, bool)> {
         let pool = self.pool.clone();
         let task_id = task_id.map(String::from);
-        let limit = limit.unwrap_or(50) as i64;
+        let status = status.map(String::from);
+        let page_size = limit.clamp(1, 200) as usize;
+        let fetch = (page_size + 1) as i64;
         spawn_db(pool, move |conn| {
-            let rows = if let Some(ref tid) = task_id {
-                let mut stmt = conn.prepare(
-                    "SELECT * FROM task_executions WHERE task_id = ?1 ORDER BY started_at DESC LIMIT ?2",
-                )?;
-                stmt.query_map(params![tid, limit], row_to_execution)?
-                    .collect::<rusqlite::Result<Vec<_>>>()?
-            } else {
-                let mut stmt = conn.prepare(
-                    "SELECT * FROM task_executions ORDER BY started_at DESC LIMIT ?1",
-                )?;
-                stmt.query_map(params![limit], row_to_execution)?
-                    .collect::<rusqlite::Result<Vec<_>>>()?
-            };
-            Ok(rows)
+            let mut sql = String::from("SELECT * FROM task_executions");
+            let mut conditions: Vec<&str> = Vec::new();
+            if task_id.is_some() {
+                conditions.push("task_id = ?");
+            }
+            if status.is_some() {
+                conditions.push("status = ?");
+            }
+            if cursor.is_some() {
+                conditions.push("(started_at < ? OR (started_at = ? AND id < ?))");
+            }
+            if !conditions.is_empty() {
+                sql.push_str(" WHERE ");
+                sql.push_str(&conditions.join(" AND "));
+            }
+            sql.push_str(" ORDER BY started_at DESC, id DESC LIMIT ?");
+
+            let mut params: Vec<rusqlite::types::Value> = Vec::new();
+            if let Some(tid) = task_id {
+                params.push(tid.into());
+            }
+            if let Some(st) = status {
+                params.push(st.into());
+            }
+            if let Some(cur) = cursor {
+                params.push(cur.started_at.clone().into());
+                params.push(cur.started_at.into());
+                params.push(cur.id.into());
+            }
+            params.push(fetch.into());
+
+            let mut stmt = conn.prepare(&sql)?;
+            let mut rows = stmt
+                .query_map(rusqlite::params_from_iter(params), row_to_execution)?
+                .collect::<rusqlite::Result<Vec<_>>>()?;
+            let has_more = rows.len() > page_size;
+            rows.truncate(page_size);
+            Ok((rows, has_more))
         })
         .await
     }
@@ -1331,6 +1386,116 @@ mod auth_tests {
         assert!(upgraded.starts_with("$argon2"));
         // 错误密码仍拒绝
         assert!(!db.verify_admin("admin", "bad").await.unwrap());
+        std::fs::remove_dir_all(&dir).ok();
+    }
+}
+
+#[cfg(test)]
+mod execution_tests {
+    use super::*;
+
+    fn temp_db() -> (Db, std::path::PathBuf) {
+        let dir = std::env::temp_dir().join(format!("irs-exec-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let db = Db::new(dir.join("t.db").to_str().unwrap()).unwrap();
+        (db, dir)
+    }
+
+    fn exec(id: &str, task_id: &str, status: &str, started_at: &str) -> TaskExecution {
+        TaskExecution {
+            id: id.into(),
+            task_id: task_id.into(),
+            attempt: 0,
+            status: status.into(),
+            output: None,
+            http_status: None,
+            started_at: started_at.into(),
+            finished_at: None,
+        }
+    }
+
+    #[tokio::test]
+    async fn list_executions_cursor_paginates_and_filters() {
+        let (db, dir) = temp_db();
+        let task1 = Task::new(
+            "t1".into(),
+            TaskType::Shell { cmd: "true".into() },
+            ScheduleConfig::Once { delay_secs: 60 },
+        );
+        let task2 = Task::new(
+            "t2".into(),
+            TaskType::Shell { cmd: "true".into() },
+            ScheduleConfig::Once { delay_secs: 60 },
+        );
+        db.create_task(&task1).await.unwrap();
+        db.create_task(&task2).await.unwrap();
+
+        let rows = [
+            exec("id-c", &task1.id, "success", "2026-01-01T00:00:03.000Z"),
+            exec("id-b", &task1.id, "failure", "2026-01-01T00:00:02.000Z"),
+            exec("id-a", &task1.id, "success", "2026-01-01T00:00:02.000Z"),
+            exec("id-d", &task2.id, "success", "2026-01-01T00:00:01.000Z"),
+            exec("id-e", &task2.id, "success", "2026-01-01T00:00:00.000Z"),
+        ];
+        for row in &rows {
+            db.create_execution(row).await.unwrap();
+        }
+
+        // 第一页:同 started_at 时按 id DESC 稳定排序
+        let (p1, more) = db.list_executions(None, None, 2, None).await.unwrap();
+        assert!(more);
+        assert_eq!(
+            p1.iter().map(|e| e.id.as_str()).collect::<Vec<_>>(),
+            ["id-c", "id-b"]
+        );
+
+        let cursor1 = ExecCursor::encode(&p1[1].started_at, &p1[1].id);
+        let decoded = ExecCursor::decode(&cursor1).unwrap();
+        assert_eq!(decoded.started_at, "2026-01-01T00:00:02.000Z");
+        assert_eq!(decoded.id, "id-b");
+
+        let (p2, more) = db
+            .list_executions(None, None, 2, Some(decoded))
+            .await
+            .unwrap();
+        assert!(more);
+        assert_eq!(
+            p2.iter().map(|e| e.id.as_str()).collect::<Vec<_>>(),
+            ["id-a", "id-d"]
+        );
+
+        let cursor2 = ExecCursor::encode(&p2[1].started_at, &p2[1].id);
+        let (p3, more) = db
+            .list_executions(None, None, 2, Some(ExecCursor::decode(&cursor2).unwrap()))
+            .await
+            .unwrap();
+        assert!(!more);
+        assert_eq!(
+            p3.iter().map(|e| e.id.as_str()).collect::<Vec<_>>(),
+            ["id-e"]
+        );
+
+        // task_id + status 过滤
+        let (filtered, more) = db
+            .list_executions(Some(&task1.id), Some("success"), 10, None)
+            .await
+            .unwrap();
+        assert!(!more);
+        assert_eq!(
+            filtered.iter().map(|e| e.id.as_str()).collect::<Vec<_>>(),
+            ["id-c", "id-a"]
+        );
+        assert!(
+            filtered
+                .iter()
+                .all(|e| e.status == "success" && e.task_id == task1.id)
+        );
+
+        // 无效游标
+        assert!(ExecCursor::decode("not-a-cursor").is_none());
+        assert!(ExecCursor::decode("_id").is_none());
+        assert!(ExecCursor::decode("ts_").is_none());
+
         std::fs::remove_dir_all(&dir).ok();
     }
 }

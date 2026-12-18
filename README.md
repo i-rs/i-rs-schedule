@@ -77,7 +77,7 @@ All responses use envelope `{ code: 0, message: "ok", data: ... }`.
 | `POST` | `/api/tasks/:id/enable` | Enable task |
 | `POST` | `/api/tasks/:id/disable` | Disable task |
 | `POST` | `/api/tasks/:id/run` | Run task immediately |
-| `GET` | `/api/executions?task_id=&limit=` | List executions |
+| `GET` | `/api/executions?task_id=&status=&limit=&cursor=` | Cursor-paginated executions (`data`: `{items, next_cursor, has_more}`; limit 1–200) |
 | `GET` | `/api/executions/:id` | Get execution |
 
 ## CLI
@@ -91,6 +91,7 @@ i-rs-cli task update --id <uuid> --cron "0 */10 * * * *"
 i-rs-cli task run --id <uuid>
 i-rs-cli task batch --action disable --ids <id1,id2>
 i-rs-cli task rm --id <uuid>
+i-rs-cli exec list --limit 20 [--status success] [--cursor <next_cursor>]
 i-rs-cli stats daily
 i-rs-cli health
 ```

@@ -56,7 +56,9 @@ export function LiveTerminal({ execId, onDone }: { execId: string; onDone?: () =
   return (
     <div className="rounded-md border border-border/60 bg-zinc-950 overflow-hidden">
       <div className="flex items-center justify-between px-2.5 py-1.5 border-b border-border/40 bg-zinc-900/60">
-        <span className={`inline-flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-wider ${done ? "text-zinc-400" : "text-emerald-400"}`}>
+        <span
+          className={`inline-flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-wider ${done ? "text-zinc-400" : "text-emerald-400"}`}
+        >
           {!done && (
             <span className="relative flex h-1.5 w-1.5">
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />

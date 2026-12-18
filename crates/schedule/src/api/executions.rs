@@ -1,14 +1,18 @@
 use super::{err_msg, ok};
-use crate::db::Db;
+use crate::db::{Db, ExecCursor};
 use crate::executor::Executor;
 use desirable::{Request, Router};
 use serde::Deserialize;
 use std::sync::Arc;
 
+const EXECUTION_STATUSES: &[&str] = &["success", "failure", "running", "interrupted", "skipped"];
+
 #[derive(Deserialize)]
 struct ExecQuery {
     task_id: Option<String>,
+    status: Option<String>,
     limit: Option<u32>,
+    cursor: Option<String>,
 }
 
 /// 注册执行记录查询、实时输出长轮询与全局事件长轮询。
@@ -23,12 +27,35 @@ pub(super) fn register(router: &mut Router, db: Arc<Db>, executor: Arc<Executor>
                 .query()
                 .map_err(|e| err_msg(400, format!("invalid query: {e}")))?;
             let task_id = query_parts.as_ref().and_then(|q| q.task_id.as_deref());
-            let limit = query_parts.as_ref().and_then(|q| q.limit);
-            let execs = db
-                .list_executions(task_id, limit)
+            let status = query_parts.as_ref().and_then(|q| q.status.as_deref());
+            if let Some(st) = status
+                && !EXECUTION_STATUSES.contains(&st)
+            {
+                return Err(err_msg(400, format!("invalid status: {st}")));
+            }
+            let cursor = match query_parts.as_ref().and_then(|q| q.cursor.as_deref()) {
+                Some(raw) => {
+                    Some(ExecCursor::decode(raw).ok_or_else(|| err_msg(400, "invalid cursor"))?)
+                }
+                None => None,
+            };
+            let limit = query_parts.as_ref().and_then(|q| q.limit).unwrap_or(50);
+            let (items, has_more) = db
+                .list_executions(task_id, status, limit, cursor)
                 .await
                 .map_err(|e| err_msg(500, format!("db error: {e}")))?;
-            ok(execs)
+            let next_cursor = if has_more {
+                items
+                    .last()
+                    .map(|e| ExecCursor::encode(&e.started_at, &e.id))
+            } else {
+                None
+            };
+            ok(serde_json::json!({
+                "items": items,
+                "next_cursor": next_cursor,
+                "has_more": has_more,
+            }))
         }
     });
 

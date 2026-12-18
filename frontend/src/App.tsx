@@ -3,7 +3,15 @@ import { lazy, Suspense, useEffect, useState, type CSSProperties } from "react";
 const Dashboard = lazy(() => import("@/pages/Dashboard"));
 const Tasks = lazy(() => import("@/pages/Tasks"));
 const Executions = lazy(() => import("@/pages/Executions"));
-import { LayoutDashboard, ListTodo, ScrollText, Sun, Moon, Languages, Settings2 } from "lucide-react";
+import {
+  LayoutDashboard,
+  ListTodo,
+  ScrollText,
+  Sun,
+  Moon,
+  Languages,
+  Settings2,
+} from "lucide-react";
 import { useTheme } from "@/hooks/useTheme";
 import { t, toggleLang, useLang } from "@/lib/i18n";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
@@ -70,13 +78,19 @@ function AppSidebar({ onOpenSettings }: { onOpenSettings: () => void }) {
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton size="lg" tooltip="i-rs-schedule" render={<NavLink to="/" onClick={handleClick} />}>
+            <SidebarMenuButton
+              size="lg"
+              tooltip="i-rs-schedule"
+              render={<NavLink to="/" onClick={handleClick} />}
+            >
               <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-primary text-xs font-bold text-primary-foreground">
                 S
               </div>
               <div className="grid flex-1 text-left text-sm leading-tight">
                 <span className="truncate font-semibold">i-rs-schedule</span>
-                <span className="truncate text-xs text-muted-foreground">{t("Task scheduler")}</span>
+                <span className="truncate text-xs text-muted-foreground">
+                  {t("Task scheduler")}
+                </span>
               </div>
             </SidebarMenuButton>
           </SidebarMenuItem>

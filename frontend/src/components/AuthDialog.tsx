@@ -1,5 +1,12 @@
 import { useEffect, useState } from "react";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -57,8 +64,12 @@ export function AuthDialog() {
 
         <Tabs value={mode} onValueChange={(v) => setMode(v as "login" | "token")}>
           <TabsList className="w-full">
-            <TabsTrigger value="login" className="flex-1">{t("Sign in")}</TabsTrigger>
-            <TabsTrigger value="token" className="flex-1">{t("Token")}</TabsTrigger>
+            <TabsTrigger value="login" className="flex-1">
+              {t("Sign in")}
+            </TabsTrigger>
+            <TabsTrigger value="token" className="flex-1">
+              {t("Token")}
+            </TabsTrigger>
           </TabsList>
         </Tabs>
 
@@ -101,7 +112,9 @@ export function AuthDialog() {
                 value={tokenValue}
                 onChange={(e) => setTokenValue(e.target.value)}
                 placeholder="SCHEDULE_TOKEN"
-                onKeyDown={(e) => e.key === "Enter" && tokenValue.trim() && finish(tokenValue.trim())}
+                onKeyDown={(e) =>
+                  e.key === "Enter" && tokenValue.trim() && finish(tokenValue.trim())
+                }
                 className="font-mono"
               />
             </div>

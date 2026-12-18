@@ -83,7 +83,8 @@ $CLI task add --name notify --type shell --trigger-on failure \
 ### Executions
 
 ```bash
-$CLI exec list [--task-id <id>] [--limit 50]     # newest first
+$CLI exec list [--task-id <id>] [--status success|failure|running|interrupted|skipped] [--limit 50] [--cursor <next_cursor>]
+# newest first, cursor-paginated: data = {items, next_cursor, has_more}; pass next_cursor to fetch the next page
 $CLI exec show --id <exec_id>                    # full record incl. output
 ```
 
