@@ -377,9 +377,9 @@ checksum = "9e9de72ce2ad1f90dc62fa25f0f430ef85eb4b0d8fa0be4f30373bc40a21d28e"
 
 [[package]]
 name = "desirable"
-version = "3.9.0"
+version = "3.11.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2aa94d33068c1aa99498648444b319705797a3ca7a8809058f5edc60073c75e6"
+checksum = "e0fcfe3b60edfeeea88e5ddce81fdf73e5e57be72332d1470205d2f9c3444582"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -395,7 +395,6 @@ dependencies = [
  "hyper",
  "hyper-util",
  "ipnet",
- "mime",
  "rand 0.10.5",
  "route-recognizer",
  "serde",

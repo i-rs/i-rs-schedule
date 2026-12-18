@@ -164,6 +164,9 @@ pub(super) fn register(
         });
     }
 
+    // 就绪检查:排空/关闭期间返回 503,供负载均衡摘流。
+    router.get("/readyz", desirable::Health::ready());
+
     // Prometheus 指标(文本 exposition 格式)。
     {
         let db_metrics = db.clone();

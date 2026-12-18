@@ -79,6 +79,7 @@ All responses use envelope `{ code: 0, message: "ok", data: ... }`.
 | `POST` | `/api/tasks/:id/run` | Run task immediately |
 | `GET` | `/api/executions?task_id=&status=&limit=&cursor=` | Cursor-paginated executions (`data`: `{items, next_cursor, has_more}`; limit 1–200) |
 | `GET` | `/api/executions/:id` | Get execution |
+| `GET` | `/readyz` | Readiness probe (`200 ok`; `503` once shutdown begins) |
 
 ## CLI
 
