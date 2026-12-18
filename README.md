@@ -109,7 +109,7 @@ retention_days = 30             # execution history retention, 0 = keep forever
 
 ```bash
 docker compose up -d --build
-# API on http://localhost:3000, data persisted in the scheduler-data volume
+# Web UI + API on http://localhost:3000, data persisted in the scheduler-data volume
 ```
 
 ## Environment Variables
@@ -127,6 +127,7 @@ docker compose up -d --build
 | `BACKUP_KEEP` | `7` | Backup files to keep (oldest pruned) |
 | `CATCHUP_MAX_LAG_HOURS` | `24` | Max lookback for catch-up runs on startup (per-task `catchup` opt-in) |
 | `NOTIFY_WEBHOOK_SECRET` | *(unset)* | HMAC-SHA256 secret for generic webhook notifications (`X-i-rs-Signature` header) |
+| `STATIC_DIR` | `./dist` | Frontend build output directory; served as SPA when `index.html` exists |
 | `RUST_LOG` | `info` | Log level (e.g. `i_rs_schedule=debug`) |
 
 ## Commands

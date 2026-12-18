@@ -18,6 +18,7 @@ pub struct FileConfig {
     pub backup_keep: Option<usize>,
     pub catchup_max_lag_hours: Option<i64>,
     pub notify_webhook_secret: Option<String>,
+    pub static_dir: Option<String>,
 }
 
 impl FileConfig {
@@ -60,6 +61,8 @@ pub struct Config {
     pub catchup_max_lag_hours: i64,
     /// 通用 webhook 通知的 HMAC 签名密钥(空 = 不签名)
     pub notify_webhook_secret: Option<String>,
+    /// 前端静态构建产物目录(不存在则只提供 API)
+    pub static_dir: String,
 }
 
 impl Config {
@@ -105,6 +108,10 @@ impl Config {
             .or(file.catchup_max_lag_hours)
             .unwrap_or(24);
         let notify_webhook_secret = env("NOTIFY_WEBHOOK_SECRET").or(file.notify_webhook_secret);
+        let static_dir = env("STATIC_DIR")
+            .or(file.static_dir)
+            .filter(|v| !v.trim().is_empty())
+            .unwrap_or_else(|| "./dist".to_string());
 
         Self {
             db_path,
@@ -121,6 +128,7 @@ impl Config {
             backup_keep,
             catchup_max_lag_hours,
             notify_webhook_secret,
+            static_dir,
         }
     }
 
