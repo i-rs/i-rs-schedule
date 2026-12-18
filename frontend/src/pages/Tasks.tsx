@@ -15,6 +15,7 @@ import { Switch } from "@/components/ui/switch";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -622,29 +623,31 @@ export default function Tasks() {
                             <span className="sr-only">{tr("Actions")}</span>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end" className="w-44">
-                            <DropdownMenuLabel className="truncate">{t.name}</DropdownMenuLabel>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem disabled={runningId === t.id} onClick={() => runTaskNow(t.id)}>
-                              {runningId === t.id ? <Loader2 className="animate-spin" /> : <Zap />}
-                              {tr("Run Now")}
-                            </DropdownMenuItem>
-                            <DropdownMenuItem
-                              onClick={() =>
-                                act(
-                                  () => (t.enabled ? disableTask(t.id) : enableTask(t.id)),
-                                  t.enabled ? "Task disabled" : "Task enabled",
-                                )
-                              }
-                            >
-                              {t.enabled ? <Square /> : <Play />}
-                              {t.enabled ? tr("Disable") : tr("Enable")}
-                            </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => openEdit(t)}>
-                              <Pencil /> {tr("Edit")}
-                            </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => cloneTask(t)}>
-                              <Copy /> {tr("Clone")}
-                            </DropdownMenuItem>
+                            <DropdownMenuGroup>
+                              <DropdownMenuLabel className="truncate">{t.name}</DropdownMenuLabel>
+                              <DropdownMenuSeparator />
+                              <DropdownMenuItem disabled={runningId === t.id} onClick={() => runTaskNow(t.id)}>
+                                {runningId === t.id ? <Loader2 className="animate-spin" /> : <Zap />}
+                                {tr("Run Now")}
+                              </DropdownMenuItem>
+                              <DropdownMenuItem
+                                onClick={() =>
+                                  act(
+                                    () => (t.enabled ? disableTask(t.id) : enableTask(t.id)),
+                                    t.enabled ? "Task disabled" : "Task enabled",
+                                  )
+                                }
+                              >
+                                {t.enabled ? <Square /> : <Play />}
+                                {t.enabled ? tr("Disable") : tr("Enable")}
+                              </DropdownMenuItem>
+                              <DropdownMenuItem onClick={() => openEdit(t)}>
+                                <Pencil /> {tr("Edit")}
+                              </DropdownMenuItem>
+                              <DropdownMenuItem onClick={() => cloneTask(t)}>
+                                <Copy /> {tr("Clone")}
+                              </DropdownMenuItem>
+                            </DropdownMenuGroup>
                             <DropdownMenuSeparator />
                             <DropdownMenuItem variant="destructive" onClick={() => setDeleteTarget(t)}>
                               <Trash2 /> {tr("Delete")}
