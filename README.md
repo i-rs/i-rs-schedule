@@ -86,8 +86,13 @@ All responses use envelope `{ code: 0, message: "ok", data: ... }`.
 i-rs-cli --server http://localhost:3000 task add \
   --name cleanup --type shell --cron "0 0 2 * * *" --cmd "rm -rf /tmp/*"
 
-i-rs-cli task list
+i-rs-cli task list [--enabled true] [--tag prod]
+i-rs-cli task update --id <uuid> --cron "0 */10 * * * *"
+i-rs-cli task run --id <uuid>
+i-rs-cli task batch --action disable --ids <id1,id2>
 i-rs-cli task rm --id <uuid>
+i-rs-cli stats daily
+i-rs-cli health
 ```
 
 ## Configuration

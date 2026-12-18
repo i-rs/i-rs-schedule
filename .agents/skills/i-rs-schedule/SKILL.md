@@ -62,9 +62,12 @@ $CLI task rm --id <id>                    # deletes the task AND its execution h
 $CLI task run --id <id>                   # triggers now; synchronous — waits for the result
 $CLI task stats --id <id>                 # {total, success, failure, avg_duration_ms}
 $CLI task notify-test --id <id>           # sends a test message through the task's channel
+$CLI task batch --action disable --ids <id[,id2,...]>   # enable | disable | delete
+$CLI task export --file tasks.json        # optional --file (otherwise prints JSON)
+$CLI task import --file tasks.json
 ```
 
-`task add`/`task update` shared fields: `--type http|shell`, `--cron`/`--delay-secs` (once), `--url/--method/--headers/--body` (HTTP), `--cmd` (shell), `--timezone`, `--timeout-secs` (1–3600, default 30), `--max-retries` (0–10, exponential backoff 30s→…→8m), `--notify-type webhook|feishu|dingtalk --notify-url <url>`, `--enabled`, `--trigger-on-success <id[,id2,…]> --trigger-on success|failure|always`.
+`task add`/`task update` shared fields: `--type http|shell`, `--cron`/`--delay-secs` (once), `--url/--method/--headers/--body` (HTTP), `--cmd` (shell), `--timezone`, `--timeout-secs` (1–3600, default 30), `--max-retries` (0–10, exponential backoff 30s→…→8m), `--notify-type webhook|feishu|dingtalk --notify-url <url>`, `--enabled`, `--trigger-task-ids <id[,id2,…]>` (alias `--trigger-on-success`) `--trigger-on success|failure|always`.
 
 ### Trigger chains (light orchestration)
 
@@ -93,6 +96,11 @@ $CLI task import --file tasks.json     # skips ids that already exist; reports {
 $CLI auth login --username admin --password pw123    # mint a session token
 $CLI auth audit --limit 50             # audit trail (logins, task CRUD, runs)
 $CLI token list / token create --name ci / token revoke --id <id>   # API tokens (plaintext shown once)
+$CLI hook <task-id> status|enable|disable
+$CLI maintenance status|on|off
+$CLI stats daily                       # last 14 days execution counts
+$CLI health                            # GET /healthz
+$CLI metrics                           # Prometheus text exposition
 ```
 
 ## Gotchas
@@ -105,4 +113,4 @@ $CLI token list / token create --name ci / token revoke --id <id>   # API tokens
 
 ## When the CLI is not enough
 
-Everything above is also a REST endpoint (`/api/tasks`, `/api/executions`, `/api/stats/daily`, `/api/audit`, …). For bulk operations not covered by the CLI (e.g., listing every execution of the last 14 days for charting), call the API directly with `curl` + `SCHEDULE_TOKEN`. The API envelope pattern: success = `{code: 0, data: …}`, failure = `{code: 4xx/5xx, message}`.
+Everything above is also a REST endpoint (`/api/tasks`, `/api/executions`, `/api/stats/daily`, `/api/audit`, …). For ad-hoc queries not covered by the CLI, call the API directly with `curl` + `SCHEDULE_TOKEN`. The API envelope pattern: success = `{code: 0, data: …}`, failure = `{code: 4xx/5xx, message}`.

@@ -8,7 +8,7 @@ import { getTaskStats, listTaskExecutions, enableHook, disableHook, getHook, typ
 import { useApi } from "@/hooks/useApi";
 import { LiveTerminal } from "@/components/LiveTerminal";
 import { toast } from "@/hooks/useToast";
-import { t, tf, useLang } from "@/lib/i18n";
+import { statusText, t, tf, useLang } from "@/lib/i18n";
 import { timeAgo, fullTime } from "@/lib/time";
 import { fmtDuration } from "@/lib/duration";
 import { Globe, Terminal, Clock, Bell, Link2, ChevronDown, ChevronUp, Webhook, Copy, Check } from "lucide-react";
@@ -32,7 +32,7 @@ function ExecutionRow({ e, onChanged }: { e: TaskExecution; onChanged: () => voi
             className={`h-2 w-2 shrink-0 rounded-full ${ok ? "bg-emerald-500" : running ? "bg-blue-500" : e.status === "skipped" ? "bg-amber-500" : "bg-destructive"} ${running ? "animate-pulse" : ""}`}
           />
           <span className={`text-xs font-medium ${ok ? "text-emerald-500" : running ? "text-blue-500" : e.status === "skipped" ? "text-amber-500" : "text-destructive"}`}>
-            {t(e.status)}
+            {statusText(e.status)}
           </span>
           {e.attempt > 0 && (
             <span className="text-xs text-amber-500 tabular-nums">{tf("attempt {n}", { n: e.attempt + 1 })}</span>

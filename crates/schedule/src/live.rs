@@ -133,6 +133,11 @@ impl Events {
         self.tx.send_replace(next);
     }
 
+    /// 当前事件游标(不等待)。
+    pub fn current(&self) -> u64 {
+        *self.tx.borrow()
+    }
+
     /// 长轮询语义:游标已前进 → 立即返回;否则等变更,最长 max_wait。
     pub async fn wait_for(&self, cursor: u64, max_wait: std::time::Duration) -> u64 {
         let mut rx = self.tx.subscribe();
