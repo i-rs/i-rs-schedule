@@ -5,6 +5,7 @@ use serde::Deserialize;
 #[serde(default, deny_unknown_fields)]
 pub struct FileConfig {
     pub db_path: Option<String>,
+    pub host: Option<String>,
     pub port: Option<u16>,
     pub token: Option<String>,
     pub retention_days: Option<i64>,
@@ -42,6 +43,7 @@ impl FileConfig {
 #[derive(Debug, Clone)]
 pub struct Config {
     pub db_path: String,
+    pub host: String,
     pub port: u16,
     pub token: Option<String>,
     pub retention_days: i64,
@@ -73,6 +75,9 @@ impl Config {
         let db_path = env("SCHEDULE_DB")
             .or(file.db_path)
             .unwrap_or_else(|| "./data/schedule.db".to_string());
+        let host = env("SCHEDULE_HOST")
+            .or(file.host)
+            .unwrap_or_else(|| "127.0.0.1".to_string());
         let port = env("SCHEDULE_PORT")
             .and_then(|v| v.parse().ok())
             .or(file.port)
@@ -115,6 +120,7 @@ impl Config {
 
         Self {
             db_path,
+            host,
             port,
             token,
             retention_days,

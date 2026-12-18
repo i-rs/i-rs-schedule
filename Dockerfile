@@ -1,57 +1,62 @@
 # syntax=docker/dockerfile:1
+# i-rs-schedule 镜像：Rust 后端 + React 前端（由后端托管 SPA）。
+# 用法：docker build -t i-rs-schedule:latest .
+# 可覆盖基础镜像源：docker build --build-arg REGISTRY=... .
 
-# ---------- 构建阶段 ----------
-# 与运行阶段同基于 bookworm,避免 glibc 版本不一致。
-FROM rust:1-slim-bookworm AS builder
-WORKDIR /app
+ARG REGISTRY=registry.cn-shenzhen.aliyuncs.com/pura
 
-RUN apt-get update && \
-    apt-get install -y --no-install-recommends build-essential && \
-    rm -rf /var/lib/apt/lists/*
+# ---------- builder (Rust) ----------
+FROM ${REGISTRY}/rust:1.100-trixie AS builder
+WORKDIR /build
 
-# 先复制依赖清单并编译空壳,把第三方依赖缓存在单独层里。
+# rsproxy 镜像源加速 crates 拉取
+COPY docker/config.toml /usr/local/cargo/config.toml
+
 COPY Cargo.toml Cargo.lock ./
-COPY crates/schedule/Cargo.toml crates/schedule/
-COPY crates/cli/Cargo.toml crates/cli/
-RUN mkdir -p crates/schedule/src crates/cli/src && \
-    printf 'fn main() {}\n' > crates/schedule/src/main.rs && \
-    printf 'fn main() {}\n' > crates/cli/src/main.rs && \
-    cargo build --release --locked -p i-rs-schedule
-
-# 复制真实源码,仅重新编译本项目(刷新 mtime,避免命中空壳产物)。
 COPY crates ./crates
-RUN find crates -name '*.rs' -exec touch {} + && \
-    cargo build --release --locked -p i-rs-schedule
 
-# ---------- 前端构建阶段 ----------
-FROM node:22-bookworm-slim AS frontend-builder
-WORKDIR /app/frontend
+ARG TARGETARCH
+RUN --mount=type=cache,id=i-rs-schedule-target-${TARGETARCH},target=/build/target,sharing=locked \
+    --mount=type=cache,id=i-rs-cargo-registry,target=/usr/local/cargo/registry,sharing=locked \
+    cargo build --release --workspace --locked \
+    && mkdir -p /out \
+    && cp target/release/i-rs-schedule /out/app \
+    && cp target/release/i-rs-schedule-cli /out/cli
+
+# ---------- frontend (Node/pnpm) ----------
+FROM ${REGISTRY}/node:24.24-alpine3.24 AS frontend-builder
+WORKDIR /build/frontend
+ENV CI=true
 
 RUN npm install -g pnpm@11.17.0
 
 COPY frontend/package.json frontend/pnpm-lock.yaml frontend/pnpm-workspace.yaml ./
-RUN pnpm install --frozen-lockfile
+# store 在 cache mount 中,node_modules 用 copy 导入,避免硬链接在 mount 卸载后失效
+RUN --mount=type=cache,id=i-rs-pnpm-store,target=/root/.local/share/pnpm/store,sharing=locked \
+    pnpm install --frozen-lockfile --package-import-method=copy
 
 COPY frontend/ ./
 RUN pnpm build
 
-# ---------- 运行阶段 ----------
-FROM debian:bookworm-slim
-
-# ca-certificates:HTTPS 通知/HTTP 任务校验证书;wget:容器健康检查
-RUN apt-get update && \
-    apt-get install -y --no-install-recommends ca-certificates wget && \
-    rm -rf /var/lib/apt/lists/* && \
-    groupadd --system --gid 10001 irs && \
-    useradd --system --uid 10001 --gid irs --home-dir /app --shell /usr/sbin/nologin irs && \
-    mkdir -p /app /data && \
-    chown -R irs:irs /app /data
+# ---------- runner ----------
+FROM ${REGISTRY}/debian:trixie
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates tzdata wget \
+    && rm -rf /var/lib/apt/lists/* \
+    && groupadd --gid 10001 irs \
+    && useradd --uid 10001 --gid irs --no-create-home --shell /usr/sbin/nologin irs \
+    && mkdir -p /app /data \
+    && chown -R irs:irs /app /data
 
 WORKDIR /app
-COPY --from=builder /app/target/release/i-rs-schedule /usr/local/bin/irs-schedule
-COPY --from=frontend-builder --chown=irs:irs /app/frontend/dist /app/dist
+COPY --from=builder /out/app /app/app
+COPY --from=builder /out/cli /usr/local/bin/i-rs-schedule-cli
+COPY --from=frontend-builder --chown=irs:irs /build/frontend/dist /app/dist
+COPY docker/entrypoint.sh /usr/local/bin/entrypoint.sh
+RUN chmod 755 /usr/local/bin/entrypoint.sh
 
-ENV SCHEDULE_PORT=3000 \
+ENV SCHEDULE_HOST=0.0.0.0 \
+    SCHEDULE_PORT=3000 \
     SCHEDULE_DB=/data/schedule.db \
     STATIC_DIR=/app/dist \
     RUST_LOG=info
@@ -64,4 +69,4 @@ USER irs
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
     CMD wget -qO- "http://127.0.0.1:${SCHEDULE_PORT}/healthz" >/dev/null || exit 1
 
-ENTRYPOINT ["irs-schedule"]
+ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]

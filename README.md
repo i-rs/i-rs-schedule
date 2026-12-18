@@ -110,6 +110,16 @@ retention_days = 30             # execution history retention, 0 = keep forever
 ```bash
 docker compose up -d --build
 # Web UI + API on http://localhost:3000, data persisted in the scheduler-data volume
+
+# 或手动构建镜像(可覆盖基础镜像源)
+docker build --build-arg REGISTRY=registry.cn-shenzhen.aliyuncs.com/pura -t i-rs-schedule:latest .
+
+# 或使用构建/运行/推送脚本（container 优先，docker 回退，见 scripts/README.md）
+./scripts/build.sh
+./scripts/run.sh
+
+# 容器内自带 CLI（默认已指向容器内 server）
+docker exec -it i-rs-schedule i-rs-schedule-cli task list
 ```
 
 ## Environment Variables
@@ -117,6 +127,7 @@ docker compose up -d --build
 | Variable | Default | Description |
 |---|---|---|
 | `SCHEDULE_DB` | `./data/schedule.db` | SQLite database path |
+| `SCHEDULE_HOST` | `127.0.0.1` | Listen address (`0.0.0.0` in Docker) |
 | `SCHEDULE_PORT` | `3000` | API server port |
 | `SCHEDULE_SERVER` | `http://localhost:3000` | CLI server address |
 | `SCHEDULE_TOKEN` | *(unset)* | API token; when set, all requests require `Authorization: Bearer <token>` |

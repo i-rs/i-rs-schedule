@@ -49,7 +49,7 @@ async fn main() -> anyhow::Result<()> {
     init_tracing();
 
     let config = config::Config::load();
-    let addr = format!("127.0.0.1:{}", config.port);
+    let addr = format!("{}:{}", config.host, config.port);
 
     let db = Db::new(&config.db_path)?;
 

@@ -1,6 +1,11 @@
 services:
   scheduler:
-    build: .
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        REGISTRY: ${REGISTRY:-registry.cn-shenzhen.aliyuncs.com/pura}
+    image: i-rs-schedule:latest
     ports:
       - "3000:3000"
     volumes:
