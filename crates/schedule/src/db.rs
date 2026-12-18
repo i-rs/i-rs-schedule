@@ -890,20 +890,15 @@ impl Db {
         use sha2::{Digest, Sha256};
         let mut hasher = Sha256::new();
         hasher.update(input.as_bytes());
-        format!("{:x}", hasher.finalize())
+        let digest = hasher.finalize();
+        digest.iter().map(|b| format!("{b:02x}")).collect()
     }
 
-    /// 口令哈希:argon2id(PHC 字符串,自带盐)。
+    /// 口令哈希:argon2id(PHC 字符串,自带随机盐)。
     pub fn hash_password(password: &str) -> String {
-        use argon2::password_hash::SaltString;
         use argon2::{Argon2, PasswordHasher};
-        // 用既有 rand 依赖生成盐字节,避免 password_hash 的 getrandom 特性
-        use rand::RngCore;
-        let mut bytes = [0u8; 16];
-        rand::rng().fill_bytes(&mut bytes);
-        let salt = SaltString::encode_b64(&bytes).expect("salt encode failed");
         Argon2::default()
-            .hash_password(password.as_bytes(), &salt)
+            .hash_password(password.as_bytes())
             .expect("argon2 hash failed")
             .to_string()
     }
@@ -911,14 +906,10 @@ impl Db {
     /// 口令校验:argon2id 直接验证;旧版裸 sha256 兼容比对。
     fn verify_password(password: &str, stored: &str) -> bool {
         if stored.starts_with("$argon2") {
-            use argon2::{Argon2, PasswordHash, PasswordVerifier};
-            PasswordHash::new(stored)
-                .map(|ph| {
-                    Argon2::default()
-                        .verify_password(password.as_bytes(), &ph)
-                        .is_ok()
-                })
-                .unwrap_or(false)
+            use argon2::{Argon2, PasswordVerifier};
+            Argon2::default()
+                .verify_password(password.as_bytes(), stored)
+                .is_ok()
         } else {
             Self::sha256_hex(password) == stored
         }
@@ -972,9 +963,8 @@ impl Db {
     pub async fn create_session(&self, ttl_days: i64) -> anyhow::Result<(String, String)> {
         let pool = self.pool.clone();
         spawn_db(pool, move |conn| {
-            use rand::RngCore;
             let mut bytes = [0u8; 32];
-            rand::rng().fill_bytes(&mut bytes);
+            rand::fill(&mut bytes);
             let token = bytes.iter().map(|b| format!("{b:02x}")).collect::<String>();
             let token_hash = Self::sha256_hex(&token);
             let now = now_iso();
@@ -1013,9 +1003,8 @@ impl Db {
         let pool = self.pool.clone();
         let name = name.to_string();
         spawn_db(pool, move |conn| {
-            use rand::RngCore;
             let mut bytes = [0u8; 32];
-            rand::rng().fill_bytes(&mut bytes);
+            rand::fill(&mut bytes);
             let token = bytes.iter().map(|b| format!("{b:02x}")).collect::<String>();
             let token_hash = Self::sha256_hex(&token);
             let id = uuid::Uuid::new_v4().to_string();

@@ -5,6 +5,7 @@ use serde::Deserialize;
 #[serde(default, deny_unknown_fields)]
 pub struct FileConfig {
     pub db_path: Option<String>,
+    pub host: Option<String>,
     pub port: Option<u16>,
     pub token: Option<String>,
     pub retention_days: Option<i64>,
@@ -18,6 +19,7 @@ pub struct FileConfig {
     pub backup_keep: Option<usize>,
     pub catchup_max_lag_hours: Option<i64>,
     pub notify_webhook_secret: Option<String>,
+    pub static_dir: Option<String>,
 }
 
 impl FileConfig {
@@ -41,6 +43,7 @@ impl FileConfig {
 #[derive(Debug, Clone)]
 pub struct Config {
     pub db_path: String,
+    pub host: String,
     pub port: u16,
     pub token: Option<String>,
     pub retention_days: i64,
@@ -60,6 +63,8 @@ pub struct Config {
     pub catchup_max_lag_hours: i64,
     /// 通用 webhook 通知的 HMAC 签名密钥(空 = 不签名)
     pub notify_webhook_secret: Option<String>,
+    /// 前端静态构建产物目录(不存在则只提供 API)
+    pub static_dir: String,
 }
 
 impl Config {
@@ -70,6 +75,9 @@ impl Config {
         let db_path = env("SCHEDULE_DB")
             .or(file.db_path)
             .unwrap_or_else(|| "./data/schedule.db".to_string());
+        let host = env("SCHEDULE_HOST")
+            .or(file.host)
+            .unwrap_or_else(|| "127.0.0.1".to_string());
         let port = env("SCHEDULE_PORT")
             .and_then(|v| v.parse().ok())
             .or(file.port)
@@ -105,9 +113,14 @@ impl Config {
             .or(file.catchup_max_lag_hours)
             .unwrap_or(24);
         let notify_webhook_secret = env("NOTIFY_WEBHOOK_SECRET").or(file.notify_webhook_secret);
+        let static_dir = env("STATIC_DIR")
+            .or(file.static_dir)
+            .filter(|v| !v.trim().is_empty())
+            .unwrap_or_else(|| "./dist".to_string());
 
         Self {
             db_path,
+            host,
             port,
             token,
             retention_days,
@@ -121,6 +134,7 @@ impl Config {
             backup_keep,
             catchup_max_lag_hours,
             notify_webhook_secret,
+            static_dir,
         }
     }
 

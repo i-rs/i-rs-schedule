@@ -1,7 +1,65 @@
+# 构建上下文 = 仓库根；镜像只需要 Cargo.toml/Cargo.lock/crates/docker(config.toml)/frontend 源码。
+# 原则：上下文越小构建缓存命中率越高；秘密文件绝不进构建层。
+
+# ---- 秘密与本地配置 ----
+.env
+.env.*
+!.env.example
+/config.toml
+/config.toml.*
+*.pem
+*.key
+
+# ---- Rust 构建产物 ----
 target
+**/target
+
+# ---- 日志 / 本地数据 ----
 data
-node_modules
-frontend/node_modules
-frontend/dist
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# ---- 前端依赖与构建产物 ----
+**/node_modules
+**/dist
+**/dist-ssr
+**/coverage
+*.tsbuildinfo
+
+# ---- 文档、工具、运维编排 ----
+docs
+skills
+.agents
+.github
+
+# ---- 打包物与临时文件 ----
+*.zip
+*.tar
+*.gz
+*.tgz
+*.dmg
+*.tmp
+*.swp
+*~
+
+# ---- IDE / 编辑器 / 系统文件 ----
+.idea
+.vscode
+**/.DS_Store
+
+# ---- 版本库元数据 ----
 .git
 .zcode
+.gitignore
+.gitattributes
+.gitmodules
+
+# 显式保留镜像构建所需
+!Cargo.toml
+!Cargo.lock
+!crates/
+!docker/config.toml
+!frontend/

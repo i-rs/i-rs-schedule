@@ -1,10 +1,13 @@
 use crate::db::{Db, ScheduleConfig, Task, TaskType};
 use crate::executor::Executor;
 use crate::scheduler::ControlCmd;
-use desirable::{Middleware, Next, Request, Response, Result as DesirableResult, Router};
+use desirable::{
+    Endpoint, Middleware, Next, Request, Response, Result as DesirableResult, Router, ServeFile,
+};
 use http_body_util::BodyExt;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
+use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 use tokio::sync::mpsc;
 
@@ -47,6 +50,71 @@ fn err_msg(status: u16, msg: impl Into<String>) -> Response {
         data: serde_json::Value::Null,
     };
     Response::with_status(status, serde_json::to_string(&body).unwrap()).unwrap()
+}
+
+/// 前端静态产物托管:命中文件直接返回,否则回退 index.html(SPA 路由)。
+struct SpaStatic {
+    dist: PathBuf,
+    index: ServeFile,
+}
+
+impl SpaStatic {
+    fn new(dist: PathBuf) -> Self {
+        let index = ServeFile::new(dist.join("index.html"));
+        Self { dist, index }
+    }
+}
+
+/// 安全拼接相对路径,拒绝 `..`、绝对路径等越界组件。
+fn safe_join(base: &Path, rel: &str) -> Option<PathBuf> {
+    let mut out = base.to_path_buf();
+    for comp in Path::new(rel).components() {
+        match comp {
+            Component::Normal(part) => out.push(part),
+            Component::CurDir => {}
+            _ => return None,
+        }
+    }
+    Some(out)
+}
+
+#[async_trait::async_trait]
+impl Endpoint for SpaStatic {
+    async fn call(&self, req: Request) -> DesirableResult {
+        if req.path().starts_with("/api/") {
+            return Ok(err_msg(404, "not found"));
+        }
+        if *req.method() != desirable::http::Method::GET
+            && *req.method() != desirable::http::Method::HEAD
+        {
+            return Ok(err_msg(405, "method not allowed"));
+        }
+        let rel = req.path().trim_start_matches('/');
+        let Some(path) = safe_join(&self.dist, rel) else {
+            return Ok(err_msg(403, "forbidden"));
+        };
+        if path.is_file() {
+            // desirable 的 MIME 表未覆盖 webmanifest,手动补上 PWA 所需类型。
+            if rel.ends_with(".webmanifest") {
+                let Ok(body) = tokio::fs::read_to_string(&path).await else {
+                    return Ok(err_msg(404, "not found"));
+                };
+                let mut resp = Response::with_status(200, body)?;
+                resp.set_header(
+                    desirable::header::CONTENT_TYPE,
+                    desirable::header::HeaderValue::from_static("application/manifest+json"),
+                );
+                return Ok(resp);
+            }
+            let file = if rel.starts_with("assets/") {
+                ServeFile::new(path).cache_control("public, max-age=31536000, immutable")
+            } else {
+                ServeFile::new(path)
+            };
+            return file.call(req).await;
+        }
+        self.index.call(req).await
+    }
 }
 
 #[derive(Deserialize)]
@@ -237,9 +305,8 @@ struct Auth {
 #[async_trait::async_trait]
 impl Middleware for Auth {
     async fn handle(&self, req: Request, next: Next<'_>) -> DesirableResult {
-        // 探活、指标与登录端点豁免(登录是获取凭据的入口)
-        if req.path().starts_with("/healthz")
-            || req.path().starts_with("/metrics")
+        // 非 /api 路径(前端静态资源/探活/指标)以及登录、webhook 端点豁免
+        if !req.path().starts_with("/api/")
             || req.path().starts_with("/api/auth/login")
             || req.path().starts_with("/api/hooks/")
         {
@@ -306,11 +373,22 @@ pub fn build_router(
     auth: AuthSettings,
     maintenance: crate::scheduler::Maintenance,
     backup: crate::backup::BackupState,
+    static_dir: Option<PathBuf>,
 ) -> Router {
     let db = Arc::new(db);
     let cmd_tx = Arc::new(cmd_tx);
 
     let mut router = Router::new();
+
+    // 可选认证:配置了静态 token 或管理员账号才启用。
+    // desirable 3.x 的 with() 只作用于之后注册的路由,必须在所有 API 路由之前启用。
+    if auth.static_token.is_some() || auth.has_admin {
+        router.with(Auth {
+            static_token: auth.static_token.clone(),
+            has_admin: auth.has_admin,
+            db: db.clone(),
+        });
+    }
 
     let db_post = db.clone();
     let tx_post = cmd_tx.clone();
@@ -828,9 +906,8 @@ pub fn build_router(
             if db.get_task(&id).await.ok().flatten().is_none() {
                 return Err(err_msg(404, "not found"));
             }
-            use rand::RngCore;
             let mut bytes = [0u8; 16];
-            rand::rng().fill_bytes(&mut bytes);
+            rand::fill(&mut bytes);
             let secret = bytes.iter().map(|b| format!("{b:02x}")).collect::<String>();
             let hash = crate::db::Db::sha256_hex(&secret);
             db.set_hook_secret(&id, Some(hash))
@@ -1188,15 +1265,6 @@ pub fn build_router(
         });
     }
 
-    // 可选认证:配置了静态 token 或管理员账号才启用。
-    if auth.static_token.is_some() || auth.has_admin {
-        router.with(Auth {
-            static_token: auth.static_token,
-            has_admin: auth.has_admin,
-            db: db.clone(),
-        });
-    }
-
     // 登录:校验管理员账密,签发 30 天会话 token。
     if auth.has_admin {
         let db_login = db.clone();
@@ -1368,6 +1436,11 @@ pub fn build_router(
                 ok(items)
             }
         });
+    }
+
+    // 前端静态产物作为兜底:仅影响未命中 API 路由的请求。
+    if let Some(dist) = static_dir {
+        router.not_found_handler = Box::new(SpaStatic::new(dist));
     }
 
     router

@@ -14,14 +14,42 @@ mod watchdog;
 use db::Db;
 use executor::Executor;
 use scheduler::{ControlCmd, Scheduler};
+use std::str::FromStr;
 use std::sync::Arc;
+use tracing_subscriber::filter::{LevelFilter, Targets};
+use tracing_subscriber::layer::SubscriberExt;
+use tracing_subscriber::util::SubscriberInitExt;
+
+/// 初始化日志。客户端主动断开长轮询会让 desirable 记录
+/// `Connection error: IncompleteMessage` 的 WARN,默认将该模块降到 ERROR;
+/// `RUST_LOG` 中显式指定的 desirable::server 级别仍可覆盖。
+fn init_tracing() {
+    let mut directives = String::from("desirable::server=error");
+    match std::env::var("RUST_LOG") {
+        Ok(user) if !user.is_empty() => {
+            directives.push(',');
+            directives.push_str(&user);
+        }
+        _ => directives.push_str(",info"),
+    }
+    let targets = Targets::from_str(&directives).unwrap_or_else(|e| {
+        eprintln!("Ignoring RUST_LOG: {e}");
+        Targets::new()
+            .with_default(LevelFilter::INFO)
+            .with_target("desirable::server", LevelFilter::ERROR)
+    });
+    tracing_subscriber::registry()
+        .with(targets)
+        .with(tracing_subscriber::fmt::layer())
+        .init();
+}
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
-    tracing_subscriber::fmt::init();
+    init_tracing();
 
     let config = config::Config::load();
-    let addr = format!("127.0.0.1:{}", config.port);
+    let addr = format!("{}:{}", config.host, config.port);
 
     let db = Db::new(&config.db_path)?;
 
@@ -154,6 +182,15 @@ async fn main() -> anyhow::Result<()> {
         scheduler.run(cmd_rx, executor, scheduler_db).await;
     });
 
+    let static_path = std::path::Path::new(&config.static_dir);
+    let static_dir = static_path
+        .join("index.html")
+        .is_file()
+        .then(|| static_path.to_path_buf());
+    if let Some(dir) = &static_dir {
+        tracing::info!(dir = %dir.display(), "serving frontend static files");
+    }
+
     let router = api::build_router(
         db,
         cmd_tx.clone(),
@@ -164,6 +201,7 @@ async fn main() -> anyhow::Result<()> {
         },
         maintenance,
         backup_state,
+        static_dir,
     );
 
     tracing::info!("starting server on http://{addr}");
