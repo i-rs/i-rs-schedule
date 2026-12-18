@@ -828,9 +828,8 @@ pub fn build_router(
             if db.get_task(&id).await.ok().flatten().is_none() {
                 return Err(err_msg(404, "not found"));
             }
-            use rand::RngCore;
             let mut bytes = [0u8; 16];
-            rand::rng().fill_bytes(&mut bytes);
+            rand::fill(&mut bytes);
             let secret = bytes.iter().map(|b| format!("{b:02x}")).collect::<String>();
             let hash = crate::db::Db::sha256_hex(&secret);
             db.set_hook_secret(&id, Some(hash))

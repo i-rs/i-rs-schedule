@@ -23,7 +23,7 @@ impl Notifier {
 
     /// HMAC-SHA256 签名(通用 webhook 渠道接收方校验用)。
     fn sign(&self, body: &str) -> Option<String> {
-        use hmac::{Hmac, Mac};
+        use hmac::{Hmac, KeyInit, Mac};
         use sha2::Sha256;
         let secret = self.webhook_secret.as_deref()?.trim();
         if secret.is_empty() {
@@ -32,7 +32,8 @@ impl Notifier {
         let mut mac = <Hmac<Sha256>>::new_from_slice(secret.as_bytes()).ok()?;
         mac.update(body.as_bytes());
         let out = mac.finalize().into_bytes();
-        Some(format!("sha256={out:x}"))
+        let hex: String = out.iter().map(|b| format!("{b:02x}")).collect();
+        Some(format!("sha256={hex}"))
     }
 
     /// 显式指定渠道的推送(全局回落时渠道与任务字段无关)。
@@ -157,7 +158,7 @@ fn truncate(s: &str, max_chars: usize) -> String {
 mod tests {
     use super::*;
     use crate::db::{ScheduleConfig, TaskType};
-    use hmac::{Hmac, Mac};
+    use hmac::{Hmac, KeyInit, Mac};
     use sha2::Sha256;
 
     fn sample_task() -> Task {
@@ -207,19 +208,19 @@ mod tests {
                 Ok(n) => {
                     raw.extend_from_slice(&chunk[..n]);
                     // 已满足 content-length 则提前结束
-                    if let Ok(text) = std::str::from_utf8(&raw) {
-                        if let Some((headers, body)) = text.split_once("\r\n\r\n") {
-                            let len = headers
-                                .lines()
-                                .find_map(|l| {
-                                    let (k, v) = l.split_once(':')?;
-                                    k.eq_ignore_ascii_case("content-length")
-                                        .then(|| v.trim().parse::<usize>().ok())?
-                                })
-                                .unwrap_or(0);
-                            if body.len() >= len && len > 0 {
-                                break;
-                            }
+                    if let Ok(text) = std::str::from_utf8(&raw)
+                        && let Some((headers, body)) = text.split_once("\r\n\r\n")
+                    {
+                        let len = headers
+                            .lines()
+                            .find_map(|l| {
+                                let (k, v) = l.split_once(':')?;
+                                k.eq_ignore_ascii_case("content-length")
+                                    .then(|| v.trim().parse::<usize>().ok())?
+                            })
+                            .unwrap_or(0);
+                        if body.len() >= len && len > 0 {
+                            break;
                         }
                     }
                 }
@@ -265,7 +266,9 @@ mod tests {
 
         let mut mac = <Hmac<Sha256>>::new_from_slice(secret.as_bytes()).unwrap();
         mac.update(body.as_bytes());
-        let expected = format!("sha256={:x}", mac.finalize().into_bytes());
+        let digest = mac.finalize().into_bytes();
+        let hex: String = digest.iter().map(|b| format!("{b:02x}")).collect();
+        let expected = format!("sha256={hex}");
         assert_eq!(provided, expected, "HMAC must match body exactly");
     }
 
