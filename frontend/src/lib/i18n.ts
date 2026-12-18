@@ -194,7 +194,57 @@ const zh: Record<string, string> = {
   "Failed to load tasks: ": "加载任务失败:",
   "Failed to load dashboard: ": "加载仪表盘失败:",
   "Failed to load executions: ": "加载执行记录失败:",
+  // 布局 / 导航
+  Navigation: "导航",
+  "Task scheduler": "任务调度",
+  // 仪表盘卡片 / 表格
+  Active: "活跃",
+  "14d": "14天",
+  "All configured tasks": "全部已配置任务",
+  "Active schedules": "运行中的调度",
+  "Last 14 days": "近 14 天",
+  "Daily success, failure, and average duration": "每日成功、失败与平均耗时",
+  "Latest 10 runs": "最近 10 次运行",
+  Task: "任务",
+  // 执行记录 / 状态
+  Attempt: "尝试次数",
+  "No matching executions.": "没有匹配的执行记录。",
+  Refresh: "刷新",
+  success: "成功",
+  failure: "失败",
+  running: "运行中",
+  skipped: "已跳过",
+  interrupted: "已中断",
+  // 任务列表 / 表单
+  Export: "导出",
+  Import: "导入",
+  "Select all": "全选",
+  Actions: "操作",
+  URL: "URL",
+  "Next runs": "接下来运行时间",
+  "Invalid cron expression": "无效的 Cron 表达式",
+  Format: "格式",
+  Expression: "表达式",
+  Meaning: "含义",
+  "Delay (seconds)": "延迟(秒)",
+  "0 = unlimited": "0 = 不限",
+  "Comma separated": "逗号分隔",
+  General: "通用",
+  Automation: "自动化",
+  "Update task configuration.": "更新任务配置。",
+  "Configure a new scheduled task.": "配置一个新的定时任务。",
+  "Push on failure and again on recovery.": "任务失败时推送,失败后恢复会再推一条。",
+  // 设置
+  "API tokens, variables, sessions, and audit trail.": "API Token、变量、会话与审计日志。",
+  "Actions will appear here as you use the app.": "使用过程中产生的操作会显示在这里。",
 };
+
+/** 状态名:英文首字母大写,中文按词典翻译(success → Success / 成功)。 */
+export function statusText(status: string): string {
+  const key = status.charAt(0).toUpperCase() + status.slice(1);
+  if (current() === "zh") return zh[key] ?? zh[status] ?? key;
+  return key;
+}
 
 /** 翻译:词典未命中时原样返回英文。 */
 export function t(s: string): string {

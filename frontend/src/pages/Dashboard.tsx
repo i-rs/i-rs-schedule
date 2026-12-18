@@ -1,13 +1,37 @@
 import { useEffect } from "react";
-import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/empty";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { listTasks, listExecutions, dailyStats, type Task, type TaskExecution, type DailyStat } from "@/api";
 import { toast } from "@/hooks/useToast";
 import { useApi } from "@/hooks/useApi";
 import { useEvents } from "@/hooks/useEvents";
 import { timeAgo, fullTime } from "@/lib/time";
-import { t, useLang } from "@/lib/i18n";
-import { ListTodo, Play, CheckCircle2, AlertCircle } from "lucide-react";
+import { t, statusText, useLang } from "@/lib/i18n";
+import { ListTodo, Play, CheckCircle2, AlertCircle, Inbox } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, Line, XAxis, YAxis } from "recharts";
 import {
   ChartContainer,
@@ -33,19 +57,19 @@ export default function Dashboard() {
   void lang;
 
   const [tasks, execs, daily] = data ?? [[], [], []];
-  const enabled = tasks.filter((t) => t.enabled).length;
+  const enabled = tasks.filter((task) => task.enabled).length;
   const recent = execs.slice(0, 10);
-  const taskName = (id: string) => tasks.find((t) => t.id === id)?.name ?? id.slice(0, 8);
+  const taskName = (id: string) => tasks.find((task) => task.id === id)?.name ?? id.slice(0, 8);
 
   if (loading) {
     return (
-      <div className="space-y-8">
-        <h1 className="text-3xl font-bold tracking-tight">{t("Dashboard")}</h1>
-      <div className="grid gap-3 grid-cols-2 md:grid-cols-4">
+      <div className="flex flex-col gap-4">
+        <div className="grid grid-cols-1 gap-4 @xl/main:grid-cols-2 @5xl/main:grid-cols-4">
           {[...Array(4)].map((_, i) => (
-            <Skeleton key={i} className="h-24" />
+            <Skeleton key={i} className="h-32" />
           ))}
         </div>
+        <Skeleton className="h-72" />
         <Skeleton className="h-64" />
       </div>
     );
@@ -56,53 +80,75 @@ export default function Dashboard() {
     failure: { label: t("Failed"), color: "var(--chart-3)" },
     duration: { label: t("Avg duration"), color: "var(--chart-1)" },
   } satisfies ChartConfig;
-  void lang;
+
+  const success14 = daily.reduce((sum, d) => sum + d.success, 0);
+  const failure14 = daily.reduce((sum, d) => sum + d.failure, 0);
 
   const stats = [
-    { label: "Total Tasks", value: tasks.length, icon: ListTodo, color: "text-primary", glow: "bg-primary/10", bar: "bg-primary" },
-    { label: "Enabled", value: enabled, icon: Play, color: "text-emerald-500", glow: "bg-emerald-500/10", bar: "bg-emerald-500" },
-    { label: "Success", value: execs.filter((e) => e.status === "success").length, icon: CheckCircle2, color: "text-emerald-500", glow: "bg-emerald-500/10", bar: "bg-emerald-500" },
-    { label: "Failed", value: execs.filter((e) => e.status === "failure").length, icon: AlertCircle, color: "text-destructive", glow: "bg-destructive/10", bar: "bg-destructive" },
+    {
+      label: "Total Tasks",
+      value: tasks.length,
+      icon: ListTodo,
+      badge: "All",
+      footer: "All configured tasks",
+    },
+    {
+      label: "Enabled",
+      value: enabled,
+      icon: Play,
+      badge: "Active",
+      footer: "Active schedules",
+    },
+    {
+      label: "Success",
+      value: success14,
+      icon: CheckCircle2,
+      badge: "14d",
+      footer: "Last 14 days",
+    },
+    {
+      label: "Failed",
+      value: failure14,
+      icon: AlertCircle,
+      badge: "14d",
+      footer: "Last 14 days",
+    },
   ];
 
   return (
-    <div className="space-y-8">
-      <h1 className="text-3xl font-bold tracking-tight">{t("Dashboard")}</h1>
-
-      <div className="grid gap-4 md:grid-cols-4">
-        {stats.map((s, i) => {
-          const Icon = s.icon;
+    <div className="flex flex-col gap-4 @container/main md:gap-6">
+      <div className="grid grid-cols-1 gap-4 px-0 *:data-[slot=card]:bg-linear-to-t *:data-[slot=card]:from-primary/5 *:data-[slot=card]:to-card *:data-[slot=card]:shadow-xs @xl/main:grid-cols-2 @5xl/main:grid-cols-4 dark:*:data-[slot=card]:bg-card">
+        {stats.map((stat) => {
+          const Icon = stat.icon;
           return (
-            <Card
-              key={s.label}
-              style={{ animationDelay: `${i * 60}ms` }}
-              className="stagger-item relative overflow-hidden pt-6 shadow-[var(--shadow-card)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[var(--shadow-card-hover)]"
-            >
-              {/* 顶部状态色细线 */}
-              <span className={`absolute inset-x-0 top-0 h-0.5 ${s.bar}`} />
-              <CardHeader className="flex flex-row items-center justify-between pb-2">
-                <CardTitle className="text-sm font-medium text-muted-foreground">{t(s.label)}</CardTitle>
-                <span className={`flex h-8 w-8 items-center justify-center rounded-lg ${s.glow}`}>
-                  <Icon className={`h-4 w-4 ${s.color}`} />
-                </span>
+            <Card key={stat.label} className="@container/card">
+              <CardHeader>
+                <CardDescription>{t(stat.label)}</CardDescription>
+                <CardTitle className="text-2xl font-semibold tabular-nums @[250px]/card:text-3xl">
+                  {stat.value}
+                </CardTitle>
+                <CardAction>
+                  <Badge variant="outline">
+                    <Icon />
+                    {t(stat.badge)}
+                  </Badge>
+                </CardAction>
               </CardHeader>
-              <CardContent>
-                <div className="text-3xl font-semibold tabular-nums tracking-tight">{s.value}</div>
-              </CardContent>
+              <CardFooter className="flex-col items-start gap-1.5 text-sm">
+                <div className="text-muted-foreground">{t(stat.footer)}</div>
+              </CardFooter>
             </Card>
           );
         })}
       </div>
 
-      <Card className="shadow-[var(--shadow-card)]">
+      <Card>
         <CardHeader>
           <CardTitle>{t("Executions — last 14 days")}</CardTitle>
+          <CardDescription>{t("Daily success, failure, and average duration")}</CardDescription>
         </CardHeader>
         <CardContent>
-          <ChartContainer
-            config={dailyChartConfig}
-            className="aspect-auto h-32 w-full"
-          >
+          <ChartContainer config={dailyChartConfig} className="aspect-auto h-56 w-full">
             <BarChart data={daily} margin={{ top: 8, right: 4, bottom: 0, left: 4 }}>
               <CartesianGrid vertical={false} />
               <XAxis
@@ -130,44 +176,60 @@ export default function Dashboard() {
             </BarChart>
           </ChartContainer>
           {daily.every((d) => d.success + d.failure === 0) && (
-            <p className="text-xs text-muted-foreground mt-2">{t("No executions in the last 14 days.")}</p>
+            <p className="mt-2 text-xs text-muted-foreground">{t("No executions in the last 14 days.")}</p>
           )}
         </CardContent>
       </Card>
 
-      <Card className="shadow-[var(--shadow-card)]">
+      <Card>
         <CardHeader>
           <CardTitle>{t("Recent Executions")}</CardTitle>
+          <CardDescription>{t("Latest 10 runs")}</CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="px-0">
           {recent.length === 0 ? (
-            <p className="text-sm text-muted-foreground">{t("No executions yet.")}</p>
+            <Empty className="border-0">
+              <EmptyHeader>
+                <EmptyMedia variant="icon">
+                  <Inbox />
+                </EmptyMedia>
+                <EmptyTitle>{t("No executions yet.")}</EmptyTitle>
+                <EmptyDescription>{t("Tasks will appear here once they start running.")}</EmptyDescription>
+              </EmptyHeader>
+            </Empty>
           ) : (
-            <div className="-mx-2">
-              {recent.map((e) => {
-                const ok = e.status === "success";
-                return (
-                  <div
-                    key={e.id}
-                    className="flex items-center justify-between rounded-md px-2 py-2 text-sm transition-colors hover:bg-muted/50"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      {/* 带光晕的状态点 */}
-                      <span
-                        className={`h-2 w-2 shrink-0 rounded-full ${ok ? "bg-emerald-500" : "bg-destructive"}`}
-                        style={{ boxShadow: ok ? "0 0 8px rgba(16,185,129,0.6)" : "0 0 8px rgba(239,68,68,0.6)" }}
-                      />
-                      <span className={`font-medium ${ok ? "text-emerald-500" : "text-destructive"}`}>{e.status}</span>
-                      <span className="text-muted-foreground truncate">{taskName(e.task_id)}</span>
-                      {e.http_status && <span className="text-muted-foreground tabular-nums">HTTP {e.http_status}</span>}
-                    </div>
-                    <span className="text-muted-foreground tabular-nums whitespace-nowrap pl-3" title={fullTime(e.started_at)}>
-                      {timeAgo(e.started_at)}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="pl-4">{t("Status")}</TableHead>
+                  <TableHead>{t("Task")}</TableHead>
+                  <TableHead className="hidden sm:table-cell">{t("HTTP Status")}</TableHead>
+                  <TableHead className="pr-4 text-right">{t("Started")}</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {recent.map((e) => {
+                  const ok = e.status === "success";
+                  return (
+                    <TableRow key={e.id}>
+                      <TableCell className="pl-4">
+                        <Badge variant={ok ? "secondary" : "destructive"}>{statusText(e.status)}</Badge>
+                      </TableCell>
+                      <TableCell className="max-w-60 truncate font-medium">{taskName(e.task_id)}</TableCell>
+                      <TableCell className="hidden font-mono text-xs text-muted-foreground sm:table-cell">
+                        {e.http_status ?? "—"}
+                      </TableCell>
+                      <TableCell
+                        className="pr-4 text-right text-xs text-muted-foreground tabular-nums"
+                        title={fullTime(e.started_at)}
+                      >
+                        {timeAgo(e.started_at)}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
           )}
         </CardContent>
       </Card>

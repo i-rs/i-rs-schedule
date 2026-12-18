@@ -1,24 +1,90 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Skeleton } from "@/components/ui/skeleton";
-import { listTasks, createTask, deleteTask, enableTask, disableTask, updateTask, runTask, exportTasks, importTasks, batchTasks, type Task } from "@/api";
-import { useRef } from "react";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Switch } from "@/components/ui/switch";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/empty";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import {
+  Field,
+  FieldContent,
+  FieldDescription,
+  FieldGroup,
+  FieldLabel,
+  FieldLegend,
+  FieldSeparator,
+  FieldSet,
+} from "@/components/ui/field";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import {
+  listTasks,
+  createTask,
+  deleteTask,
+  enableTask,
+  disableTask,
+  updateTask,
+  runTask,
+  exportTasks,
+  importTasks,
+  batchTasks,
+  cronPreview,
+  testNotification,
+  type Task,
+} from "@/api";
 import { toast } from "@/hooks/useToast";
 import { useApi } from "@/hooks/useApi";
 import { useEvents } from "@/hooks/useEvents";
 import { TaskDetailDrawer } from "@/components/TaskDetailDrawer";
 import { timeUntil, formatInTz } from "@/lib/time";
-import { cronPreview, testNotification } from "@/api";
 import { t as tr, tf } from "@/lib/i18n";
-import { Plus, Trash2, Play, Square, Pencil, RefreshCw, Globe, Terminal, Clock, Inbox, Zap, Loader2, Copy, Check, Bell, AlarmClock, Link2 } from "lucide-react";
+import {
+  Plus,
+  Trash2,
+  Play,
+  Square,
+  Pencil,
+  RefreshCw,
+  Globe,
+  Terminal,
+  Clock,
+  Inbox,
+  Zap,
+  Loader2,
+  Copy,
+  Check,
+  Bell,
+  AlarmClock,
+  Link2,
+  MoreHorizontal,
+  Download,
+  Upload,
+  AlertCircle,
+} from "lucide-react";
 
 interface TaskForm {
   name: string;
@@ -75,12 +141,29 @@ const cronPresets = [
   { label: "Weekdays 9am", expr: "0 0 9 * * 1-5" },
 ];
 
-/** 标签名 → 稳定 hue(0..359),用于确定性配色 */
-function tagHash(tag: string): number {
-  let h = 0;
-  for (let i = 0; i < tag.length; i++) h = (h * 31 + tag.charCodeAt(i)) | 0;
-  return Math.abs(h);
-}
+const timezones = [
+  "UTC",
+  "Asia/Shanghai",
+  "Asia/Hong_Kong",
+  "Asia/Tokyo",
+  "Asia/Singapore",
+  "Europe/London",
+  "Europe/Berlin",
+  "America/New_York",
+  "America/Los_Angeles",
+];
+
+const cronReference = [
+  ["0 */5 * * * *", "Every 5 minutes"],
+  ["0 */15 * * * *", "Every 15 minutes"],
+  ["0 * * * * *", "Every minute"],
+  ["0 0 * * * *", "Every hour at :00"],
+  ["0 0 0 * * *", "Daily at midnight"],
+  ["0 0 9 * * 1-5", "9:00 AM, Mon–Fri"],
+  ["0 0 0 1 * *", "Midnight on 1st of every month"],
+  ["0 30 2 * * 0", "2:30 AM every Sunday"],
+  ["0 0 0,12 * * *", "Midnight and noon daily"],
+];
 
 export default function Tasks() {
   const { data: tasksData, loading, error, reload: load } = useApi<Task[]>(listTasks, []);
@@ -99,6 +182,7 @@ export default function Tasks() {
   const [batchBusy, setBatchBusy] = useState(false);
   const tasks = tagFilter === "all" ? allTasks : allTasks.filter((t) => (t.tags ?? []).includes(tagFilter));
   const allTags = [...new Set(allTasks.flatMap((t) => t.tags ?? []))].sort();
+  const otherTasks = allTasks.filter((t) => t.id !== editingId);
   const [cronPreviewState, setCronPreviewState] = useState<{ times: string[] } | { error: string } | null>(null);
   const [testingNotify, setTestingNotify] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -189,7 +273,7 @@ export default function Tasks() {
       name: t.name,
       task_type: t.task_type.type,
       schedule_type: t.schedule.type,
-      cron_expr: t.schedule.type === "cron" ? t.schedule.expr : "*/5 * * * *",
+      cron_expr: t.schedule.type === "cron" ? t.schedule.expr : "0 */5 * * * *",
       delay_secs: t.schedule.type === "once" ? t.schedule.delay_secs.toString() : "60",
       http_method: t.task_type.type === "http" ? t.task_type.method : "GET",
       http_url: t.task_type.type === "http" ? t.task_type.url : "",
@@ -277,11 +361,44 @@ export default function Tasks() {
     }
   };
 
+  const toggleSelected = (id: string, checked: boolean) => {
+    const next = new Set(selected);
+    if (checked) next.add(id);
+    else next.delete(id);
+    setSelected(next);
+  };
+
+  const runBatch = async (action: "enable" | "disable" | "delete", message: string) => {
+    setBatchBusy(true);
+    try {
+      const r = await batchTasks([...selected], action);
+      toast.success(tr(message) + ` (${r.changed})`);
+      setSelected(new Set());
+      await load();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBatchBusy(false);
+    }
+  };
+
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <h1 className="text-3xl font-bold tracking-tight">{tr("Tasks")}</h1>
-        <div className="flex gap-2">
+        <div className="flex items-center gap-2">
+          <Select value={tagFilter} onValueChange={(v) => setTagFilter(v || "all")}>
+            <SelectTrigger className="w-40">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">{tr("All tags")}</SelectItem>
+              {allTags.map((tag) => (
+                <SelectItem key={tag} value={tag}>{tag}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
           <input
             ref={importFileRef}
             type="file"
@@ -304,6 +421,7 @@ export default function Tasks() {
           />
           <Button
             variant="outline"
+            size="sm"
             onClick={async () => {
               try {
                 const data = await exportTasks();
@@ -319,550 +437,651 @@ export default function Tasks() {
               }
             }}
           >
-            Export
+            <Download /> {tr("Export")}
           </Button>
-          <Button variant="outline" onClick={() => importFileRef.current?.click()}>
-            Import
+          <Button variant="outline" size="sm" onClick={() => importFileRef.current?.click()}>
+            <Upload /> {tr("Import")}
           </Button>
-          <Select value={tagFilter} onValueChange={(v) => setTagFilter(v || "all")}>
-            <SelectTrigger className="w-36 h-9 text-xs">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">{tr("All tags")}</SelectItem>
-              {allTags.map((tag) => (
-                <SelectItem key={tag} value={tag}>{tag}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Button size="icon" variant="outline" onClick={load} disabled={loading}>
-            <RefreshCw className="h-4 w-4" />
+          <Button size="icon-sm" variant="outline" onClick={load} disabled={loading} title={tr("Refresh")}>
+            <RefreshCw className={loading ? "animate-spin" : ""} />
           </Button>
           <Button size="sm" onClick={openCreate}>
-            <Plus className="h-4 w-4" /> {tr("New Task")}
+            <Plus /> {tr("New Task")}
           </Button>
         </div>
       </div>
 
       {selected.size > 0 && (
-        <div className="flex items-center gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2 text-sm">
-          <span className="text-xs text-muted-foreground tabular-nums">{tf("{n} selected", { n: selected.size })}</span>
-          <div className="flex-1" />
-          <Button size="sm" variant="outline" disabled={batchBusy}
-            onClick={async () => {
-              setBatchBusy(true);
-              try {
-                const r = await batchTasks([...selected], "enable");
-                toast.success(tr("Enabled") + ` (${r.changed})`);
-                setSelected(new Set());
-                await load();
-              } catch (e) { toast.error(e instanceof Error ? e.message : String(e)); } finally { setBatchBusy(false); }
-            }}>
-            <Play className="h-3.5 w-3.5" /> {tr("Enable")}
-          </Button>
-          <Button size="sm" variant="outline" disabled={batchBusy}
-            onClick={async () => {
-              setBatchBusy(true);
-              try {
-                const r = await batchTasks([...selected], "disable");
-                toast.success(tr("Disabled") + ` (${r.changed})`);
-                setSelected(new Set());
-                await load();
-              } catch (e) { toast.error(e instanceof Error ? e.message : String(e)); } finally { setBatchBusy(false); }
-            }}>
-            <Square className="h-3.5 w-3.5" /> {tr("Disable")}
-          </Button>
-          <Button size="sm" variant="destructive" disabled={batchBusy}
-            onClick={async () => {
-              if (!window.confirm(tf("Delete {n} selected tasks?", { n: selected.size }))) return;
-              setBatchBusy(true);
-              try {
-                const r = await batchTasks([...selected], "delete");
-                toast.success(tr("Deleted") + ` (${r.changed})`);
-                setSelected(new Set());
-                await load();
-              } catch (e) { toast.error(e instanceof Error ? e.message : String(e)); } finally { setBatchBusy(false); }
-            }}>
-            <Trash2 className="h-3.5 w-3.5" /> {tr("Delete")}
-          </Button>
-          <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>
-            {tr("Cancel")}
-          </Button>
-        </div>
+        <Alert className="grid-cols-[1fr_auto] items-center gap-2 py-2">
+          <AlertTitle className="mb-0 text-sm tabular-nums">{tf("{n} selected", { n: selected.size })}</AlertTitle>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button size="sm" variant="outline" disabled={batchBusy} onClick={() => runBatch("enable", "Enabled")}>
+              <Play /> {tr("Enable")}
+            </Button>
+            <Button size="sm" variant="outline" disabled={batchBusy} onClick={() => runBatch("disable", "Disabled")}>
+              <Square /> {tr("Disable")}
+            </Button>
+            <Button
+              size="sm"
+              variant="destructive"
+              disabled={batchBusy}
+              onClick={() => {
+                if (!window.confirm(tf("Delete {n} selected tasks?", { n: selected.size }))) return;
+                void runBatch("delete", "Deleted");
+              }}
+            >
+              <Trash2 /> {tr("Delete")}
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>
+              {tr("Cancel")}
+            </Button>
+          </div>
+        </Alert>
       )}
 
       {loading ? (
-        <div className="space-y-3">
-          {[1, 2, 3].map((i) => (
-            <Card key={i}>
-              <CardContent className="flex flex-col sm:flex-row sm:items-center sm:justify-between py-4 gap-3">
-                <div className="space-y-2 flex-1">
-                  <div className="flex items-center gap-2">
-                    <Skeleton className="h-5 w-24 rounded-md" />
-                    <Skeleton className="h-5 w-16 rounded-md" />
-                    <Skeleton className="h-5 w-12 rounded-md" />
-                  </div>
-                  <Skeleton className="h-4 w-64" />
+        <Card className="py-0">
+          <CardContent className="space-y-4 px-4 py-4">
+            {[1, 2, 3].map((i) => (
+              <div key={i} className="flex items-center gap-4">
+                <Skeleton className="size-4 rounded" />
+                <div className="flex-1 space-y-2">
+                  <Skeleton className="h-4 w-48" />
+                  <Skeleton className="h-3 w-72" />
                 </div>
-                <div className="flex gap-1">
-                  {[1, 2, 3, 4].map((j) => (
-                    <Skeleton key={j} className="h-7 w-7 rounded-md" />
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
+                <Skeleton className="h-5 w-16" />
+              </div>
+            ))}
+          </CardContent>
+        </Card>
       ) : tasks.length === 0 ? (
-        <div className="flex flex-col items-center justify-center rounded-xl border border-dashed py-20 text-muted-foreground">
-          <span className="flex h-14 w-14 items-center justify-center rounded-full bg-primary/10 mb-4">
-            <Inbox className="h-7 w-7 text-primary/60" />
-          </span>
-          <p className="text-sm font-medium">{tr("No tasks yet")}</p>
-          <p className="text-xs mt-1 text-muted-foreground/70">{tr("Create one to start scheduling.")}</p>
-          <Button size="sm" onClick={openCreate} className="mt-4">
-            <Plus className="h-4 w-4" /> {tr("Create Task")}
-          </Button>
-        </div>
+        <Empty className="border border-dashed">
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <Inbox />
+            </EmptyMedia>
+            <EmptyTitle>{tr("No tasks yet")}</EmptyTitle>
+            <EmptyDescription>{tr("Create one to start scheduling.")}</EmptyDescription>
+          </EmptyHeader>
+          <EmptyContent>
+            <Button size="sm" onClick={openCreate}>
+              <Plus /> {tr("Create Task")}
+            </Button>
+          </EmptyContent>
+        </Empty>
       ) : (
-        <div className="space-y-3">
-          {tasks.map((t, i) => {
-            const url = t.task_type.type === "http" ? t.task_type.url : t.task_type.cmd;
-            const TypeIcon = t.task_type.type === "http" ? Globe : Terminal;
-            return (
-              <Card
-                key={t.id}
-                onClick={() => setDetailTask(t)}
-                style={{ animationDelay: `${Math.min(i, 12) * 40}ms` }}
-                className={`group/task stagger-item cursor-pointer border-l-4 shadow-[var(--shadow-card)] transition-all duration-200 hover:shadow-[var(--shadow-card-hover)] ${t.enabled ? "border-l-primary" : "border-l-muted-foreground/40"} ${selected.has(t.id) ? "ring-2 ring-primary/50" : ""}`}
-              >
-                <CardContent className="flex flex-col sm:flex-row sm:items-center sm:justify-between py-4 gap-3">
-                  <div className="space-y-1.5 flex-1 min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <input
-                        type="checkbox"
-                        checked={selected.has(t.id)}
-                        onClick={(e) => e.stopPropagation()}
-                        onChange={(e) => {
-                          const next = new Set(selected);
-                          if (e.target.checked) next.add(t.id);
-                          else next.delete(t.id);
-                          setSelected(next);
-                        }}
-                        className="h-3.5 w-3.5 accent-[var(--primary)] cursor-pointer"
-                      />
-                      <span className={`flex h-6 w-6 items-center justify-center rounded-md ${t.task_type.type === "http" ? "bg-primary/10 text-primary" : "bg-violet-500/10 text-violet-500"}`}>
-                        <TypeIcon className="h-3.5 w-3.5" />
-                      </span>
-                      <span className="font-medium text-[15px]">{t.name}</span>
-                      <Badge variant={t.enabled ? "default" : "secondary"} className="text-[10px]">
-                        {t.enabled ? tr("Enabled") : tr("Disabled")}
-                      </Badge>
-                      <Badge variant="outline" className="text-[10px]">{t.task_type.type.toUpperCase()}</Badge>
-                      <Badge variant="outline" className="text-[10px]">
-                        <Clock className="mr-1 h-3 w-3" />
-                        {t.schedule.type === "cron" ? t.schedule.expr : `${t.schedule.delay_secs}s`}
-                      </Badge>
-                      {t.next_run_at && (
-                        <Badge variant="outline" className="text-[10px]">
-                          <AlarmClock className="mr-1 h-3 w-3" />
-                          {timeUntil(t.next_run_at)}
+        <Card className="py-0">
+          <CardContent className="px-0">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="w-10 pl-4">
+                    <Checkbox
+                      aria-label={tr("Select all")}
+                      checked={tasks.length > 0 && tasks.every((t) => selected.has(t.id))}
+                      onCheckedChange={(checked) => {
+                        setSelected(checked ? new Set(tasks.map((t) => t.id)) : new Set());
+                      }}
+                    />
+                  </TableHead>
+                  <TableHead>{tr("Task")}</TableHead>
+                  <TableHead className="hidden md:table-cell">{tr("Type")}</TableHead>
+                  <TableHead>{tr("Schedule")}</TableHead>
+                  <TableHead className="hidden lg:table-cell">{tr("Tags")}</TableHead>
+                  <TableHead>{tr("Status")}</TableHead>
+                  <TableHead className="pr-4 text-right">
+                    <span className="sr-only">{tr("Actions")}</span>
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {tasks.map((t) => {
+                  const url = t.task_type.type === "http" ? t.task_type.url : t.task_type.cmd;
+                  const TypeIcon = t.task_type.type === "http" ? Globe : Terminal;
+                  return (
+                    <TableRow
+                      key={t.id}
+                      className="cursor-pointer"
+                      data-state={selected.has(t.id) ? "selected" : undefined}
+                      onClick={() => setDetailTask(t)}
+                    >
+                      <TableCell className="pl-4" onClick={(e) => e.stopPropagation()}>
+                        <Checkbox
+                          aria-label={t.name}
+                          checked={selected.has(t.id)}
+                          onCheckedChange={(checked) => toggleSelected(t.id, checked)}
+                        />
+                      </TableCell>
+                      <TableCell className="min-w-60 max-w-96 whitespace-normal">
+                        <div className="flex items-center gap-2.5">
+                          <span
+                            className={`flex size-7 shrink-0 items-center justify-center rounded-md ${
+                              t.task_type.type === "http"
+                                ? "bg-primary/10 text-primary"
+                                : "bg-violet-500/10 text-violet-500"
+                            }`}
+                          >
+                            <TypeIcon className="size-3.5" />
+                          </span>
+                          <div className="min-w-0 space-y-0.5">
+                            <div className="flex items-center gap-1.5">
+                              <span className="truncate font-medium">{t.name}</span>
+                              {t.notify_type !== "none" && <Bell className="size-3 shrink-0 text-amber-500" />}
+                              {t.trigger_task_ids.length > 0 && <Link2 className="size-3 shrink-0 text-sky-500" />}
+                            </div>
+                            <div className="flex items-center gap-1">
+                              <span className="truncate font-mono text-xs text-muted-foreground">{url}</span>
+                              <Button
+                                size="icon-xs"
+                                variant="ghost"
+                                title={tr("Copy")}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  copyUrl(t);
+                                }}
+                              >
+                                {copiedId === t.id ? <Check className="text-emerald-500" /> : <Copy />}
+                              </Button>
+                            </div>
+                          </div>
+                        </div>
+                      </TableCell>
+                      <TableCell className="hidden md:table-cell">
+                        <Badge variant="outline">{t.task_type.type.toUpperCase()}</Badge>
+                      </TableCell>
+                      <TableCell className="whitespace-normal">
+                        <div className="flex flex-col items-start gap-1">
+                          <Badge variant="outline" className="font-mono text-[10px]">
+                            <Clock />
+                            {t.schedule.type === "cron" ? t.schedule.expr : `${t.schedule.delay_secs}s`}
+                          </Badge>
+                          {t.next_run_at && t.enabled && (
+                            <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+                              <AlarmClock className="size-3" />
+                              {timeUntil(t.next_run_at)}
+                            </span>
+                          )}
+                        </div>
+                      </TableCell>
+                      <TableCell className="hidden whitespace-normal lg:table-cell">
+                        <div className="flex flex-wrap gap-1">
+                          {(t.tags ?? []).map((tag) => (
+                            <Badge key={tag} variant="secondary">{tag}</Badge>
+                          ))}
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant={t.enabled ? "default" : "secondary"}>
+                          {t.enabled ? tr("Enabled") : tr("Disabled")}
                         </Badge>
-                      )}
-                      {t.notify_type !== "none" && (
-                        <Bell className="h-3 w-3 text-amber-400" />
-                      )}
-                      {t.trigger_task_ids.length > 0 && (
-                        <Link2 className="h-3 w-3 text-sky-400" />
-                      )}
-                      {(t.tags ?? []).map((tag) => (
-                        <span
-                          key={tag}
-                          className="rounded-full px-1.5 py-px text-[10px] font-medium"
-                          style={{
-                            backgroundColor: `oklch(0.55 0.12 ${(tagHash(tag) % 360)}deg / 0.18)`,
-                            color: `oklch(0.75 0.13 ${tagHash(tag) % 360}deg)`,
-                          }}
-                        >
-                          {tag}
-                        </span>
-                      ))}
-                    </div>
-                    <div className="flex items-center gap-1.5 min-w-0">
-                      <p className="text-xs text-muted-foreground truncate font-mono">{url}</p>
-                      <button
-                        title={tr("Copy")}
-                        onClick={() => copyUrl(t)}
-                        className="shrink-0 text-muted-foreground/50 hover:text-foreground transition-all cursor-pointer"
-                      >
-                        {copiedId === t.id ? <Check className="h-3 w-3 text-emerald-500" /> : <Copy className="h-3 w-3" />}
-                      </button>
-                    </div>
-                  </div>
-                  <div
-                    className="flex items-center gap-1 opacity-60 transition-opacity duration-200 group-hover/task:opacity-100"
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    {t.enabled ? (
-                      <Button size="icon-sm" variant="ghost" title="Disable" onClick={() => act(() => disableTask(t.id), "Task disabled")}>
-                        <Square className="h-4 w-4" />
-                      </Button>
-                    ) : (
-                      <Button size="icon-sm" variant="ghost" title="Enable" onClick={() => act(() => enableTask(t.id), "Task enabled")}>
-                        <Play className="h-4 w-4" />
-                      </Button>
-                    )}
-                    <Button
-                      size="icon-sm"
-                      variant="ghost"
-                      title={runningId === t.id ? tr("Running...") : tr("Run Now")}
-                      disabled={runningId === t.id}
-                      onClick={() => runTaskNow(t.id)}
-                    >
-                      {runningId === t.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Zap className="h-4 w-4" />}
-                    </Button>
-                    <Button size="icon-sm" variant="ghost" title={tr("Edit")} onClick={() => openEdit(t)}>
-                      <Pencil className="h-4 w-4" />
-                    </Button>
-                    <Button size="icon-sm" variant="ghost" title={tr("Clone")} onClick={() => cloneTask(t)}>
-                      <Copy className="h-4 w-4" />
-                    </Button>
-                    <Button
-                      size="icon-sm"
-                      variant="ghost"
-                      title={tr("Delete")}
-                      onClick={() => setDeleteTarget(t)}
-                    >
-                      <Trash2 className="h-4 w-4 text-destructive" />
-                    </Button>
-                  </div>
-                </CardContent>
-              </Card>
-            );
-          })}
-        </div>
+                      </TableCell>
+                      <TableCell className="pr-4 text-right" onClick={(e) => e.stopPropagation()}>
+                        <DropdownMenu>
+                          <DropdownMenuTrigger render={<Button size="icon-sm" variant="ghost" />}>
+                            <MoreHorizontal />
+                            <span className="sr-only">{tr("Actions")}</span>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end" className="w-44">
+                            <DropdownMenuLabel className="truncate">{t.name}</DropdownMenuLabel>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem disabled={runningId === t.id} onClick={() => runTaskNow(t.id)}>
+                              {runningId === t.id ? <Loader2 className="animate-spin" /> : <Zap />}
+                              {tr("Run Now")}
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              onClick={() =>
+                                act(
+                                  () => (t.enabled ? disableTask(t.id) : enableTask(t.id)),
+                                  t.enabled ? "Task disabled" : "Task enabled",
+                                )
+                              }
+                            >
+                              {t.enabled ? <Square /> : <Play />}
+                              {t.enabled ? tr("Disable") : tr("Enable")}
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => openEdit(t)}>
+                              <Pencil /> {tr("Edit")}
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => cloneTask(t)}>
+                              <Copy /> {tr("Clone")}
+                            </DropdownMenuItem>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem variant="destructive" onClick={() => setDeleteTarget(t)}>
+                              <Trash2 /> {tr("Delete")}
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
       )}
 
-      <Dialog open={showDialog} onOpenChange={setShowDialog}>
-        <DialogContent className="sm:max-w-xl">
-          <DialogHeader>
-            <DialogTitle>{editingId ? tr("Edit Task") : tr("Create Task")}</DialogTitle>
-          </DialogHeader>
+      <Sheet open={showDialog} onOpenChange={setShowDialog}>
+        <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 data-[side=right]:sm:max-w-xl">
+          <SheetHeader className="border-b px-4 py-4 pr-12">
+            <SheetTitle>{editingId ? tr("Edit Task") : tr("Create Task")}</SheetTitle>
+            <SheetDescription>
+              {editingId ? tr("Update task configuration.") : tr("Configure a new scheduled task.")}
+            </SheetDescription>
+          </SheetHeader>
 
-          <div className="space-y-4 py-2">
-            <div className="space-y-1.5">
-              <Label>{tr("Name")}</Label>
-              <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="My Task" />
-            </div>
+          <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
+            <FieldGroup className="gap-6">
+              <FieldSet>
+                <FieldLegend variant="label">{tr("General")}</FieldLegend>
+                <FieldGroup className="gap-4">
+                  <Field>
+                    <FieldLabel htmlFor="task-name">{tr("Name")}</FieldLabel>
+                    <Input
+                      id="task-name"
+                      value={form.name}
+                      onChange={(e) => setForm({ ...form, name: e.target.value })}
+                      placeholder="My Task"
+                    />
+                  </Field>
 
-            <div className="space-y-1.5">
-              <Label>{tr("Type")}</Label>
-              <Tabs value={form.task_type} onValueChange={(v) => setForm({ ...form, task_type: v as "http" | "shell" })}>
-                <TabsList>
-                  <TabsTrigger value="http">HTTP</TabsTrigger>
-                  <TabsTrigger value="shell">Shell</TabsTrigger>
-                </TabsList>
-              </Tabs>
-            </div>
+                  <Field>
+                    <FieldLabel>{tr("Type")}</FieldLabel>
+                    <Tabs
+                      value={form.task_type}
+                      onValueChange={(v) => setForm({ ...form, task_type: v as "http" | "shell" })}
+                    >
+                      <TabsList>
+                        <TabsTrigger value="http">HTTP</TabsTrigger>
+                        <TabsTrigger value="shell">Shell</TabsTrigger>
+                      </TabsList>
+                    </Tabs>
+                  </Field>
 
-            <div className="space-y-1.5">
-              <Label>{tr("Schedule")}</Label>
-              <div className="flex gap-3">
-                <Select value={form.schedule_type} onValueChange={(v) => setForm({ ...form, schedule_type: v as "cron" | "once" })}>
-                  <SelectTrigger className="w-40">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="cron">Cron</SelectItem>
-                    <SelectItem value="once">{tr("Once (delay)")}</SelectItem>
-                  </SelectContent>
-                </Select>
-                {form.schedule_type === "cron" ? (
-                  <div className="space-y-2 flex-1">
-                    <Input value={form.cron_expr} onChange={(e) => setForm({ ...form, cron_expr: e.target.value })} placeholder="0 */5 * * * *" className="font-mono" />
-                    <div className="flex flex-wrap gap-1.5">
-                      {cronPresets.map((p) => (
-                        <button
-                          key={p.expr}
-                          type="button"
-                          onClick={() => setForm({ ...form, cron_expr: p.expr })}
-                          className={`rounded-full border px-2 py-0.5 text-[11px] transition-colors cursor-pointer ${
-                            form.cron_expr === p.expr
-                              ? "border-primary bg-primary/10 text-primary"
-                              : "border-border text-muted-foreground hover:border-primary/50 hover:text-foreground"
-                          }`}
-                        >
-                          {p.label}
-                        </button>
-                      ))}
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <div className="flex items-center gap-1.5">
-                        <Label className="text-xs text-muted-foreground">{tr("Timeout (s)")}</Label>
-                        <Input
-                          type="number"
-                          value={form.timeout_secs}
-                          onChange={(e) => setForm({ ...form, timeout_secs: e.target.value })}
-                          className="w-24 h-7 text-xs"
-                        />
+                  {form.task_type === "http" ? (
+                    <>
+                      <div className="grid gap-4 sm:grid-cols-[8rem_1fr]">
+                        <Field>
+                          <FieldLabel>{tr("Method")}</FieldLabel>
+                          <Select
+                            value={form.http_method}
+                            onValueChange={(v) => setForm({ ...form, http_method: v || "GET" })}
+                          >
+                            <SelectTrigger className="w-full">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="GET">GET</SelectItem>
+                              <SelectItem value="POST">POST</SelectItem>
+                              <SelectItem value="PUT">PUT</SelectItem>
+                              <SelectItem value="DELETE">DELETE</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </Field>
+                        <Field>
+                          <FieldLabel htmlFor="task-url">{tr("URL")}</FieldLabel>
+                          <Input
+                            id="task-url"
+                            value={form.http_url}
+                            onChange={(e) => setForm({ ...form, http_url: e.target.value })}
+                            placeholder="https://example.com/api"
+                            className="font-mono"
+                          />
+                        </Field>
                       </div>
-                      <div className="flex items-center gap-1.5">
-                        <Label className="text-xs text-muted-foreground">{tr("Retries")}</Label>
-                        <Input
-                          type="number"
-                          value={form.max_retries}
-                          onChange={(e) => setForm({ ...form, max_retries: e.target.value })}
-                          className="w-24 h-7 text-xs"
+                      <Field>
+                        <FieldLabel htmlFor="task-body">{tr("Body (optional)")}</FieldLabel>
+                        <Textarea
+                          id="task-body"
+                          value={form.http_body}
+                          onChange={(e) => setForm({ ...form, http_body: e.target.value })}
+                          placeholder={'{\n  "key": "value"\n}'}
+                          className="min-h-24 font-mono"
                         />
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        <Label className="text-xs text-muted-foreground" title={tr("0 = unlimited; when the limit is reached, overlapping runs are skipped")}>{tr("Max concurrent")}</Label>
-                        <Input
-                          type="number"
-                          value={form.max_concurrent}
-                          onChange={(e) => setForm({ ...form, max_concurrent: e.target.value })}
-                          className="w-24 h-7 text-xs"
-                        />
-                      </div>
-                      <div className="flex items-center gap-1.5 flex-1 min-w-0">
-                        <Label className="text-xs text-muted-foreground shrink-0">{tr("Tags")}</Label>
-                        <Input
-                          value={form.tags}
-                          placeholder="prod, daily"
-                          onChange={(e) => setForm({ ...form, tags: e.target.value })}
-                          className="flex-1 min-w-0 h-7 text-xs"
-                        />
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <Label className="text-xs text-muted-foreground">{tr("Timezone")}</Label>
-                      <Select value={form.timezone} onValueChange={(v) => setForm({ ...form, timezone: v || "UTC" })}>
-                        <SelectTrigger className="w-44 h-7 text-xs">
+                      </Field>
+                    </>
+                  ) : (
+                    <Field>
+                      <FieldLabel htmlFor="task-cmd">{tr("Command")}</FieldLabel>
+                      <Textarea
+                        id="task-cmd"
+                        value={form.shell_cmd}
+                        onChange={(e) => setForm({ ...form, shell_cmd: e.target.value })}
+                        placeholder="echo hello"
+                        className="min-h-24 font-mono"
+                      />
+                      <FieldDescription>
+                        {tr("Use {{var.key}} in shell commands and HTTP fields.")}
+                      </FieldDescription>
+                    </Field>
+                  )}
+                </FieldGroup>
+              </FieldSet>
+
+              <FieldSeparator />
+
+              <FieldSet>
+                <FieldLegend variant="label">{tr("Schedule")}</FieldLegend>
+                <FieldGroup className="gap-4">
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <Field>
+                      <FieldLabel>{tr("Schedule")}</FieldLabel>
+                      <Select
+                        value={form.schedule_type}
+                        onValueChange={(v) => setForm({ ...form, schedule_type: v as "cron" | "once" })}
+                      >
+                        <SelectTrigger className="w-full">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
-                          {["UTC","Asia/Shanghai","Asia/Hong_Kong","Asia/Tokyo","Asia/Singapore","Europe/London","Europe/Berlin","America/New_York","America/Los_Angeles"].map((z) => (
+                          <SelectItem value="cron">Cron</SelectItem>
+                          <SelectItem value="once">{tr("Once (delay)")}</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </Field>
+                    <Field>
+                      <FieldLabel>{tr("Timezone")}</FieldLabel>
+                      <Select value={form.timezone} onValueChange={(v) => setForm({ ...form, timezone: v || "UTC" })}>
+                        <SelectTrigger className="w-full">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {timezones.map((z) => (
                             <SelectItem key={z} value={z}>{z}</SelectItem>
                           ))}
                         </SelectContent>
                       </Select>
-                    </div>
-                    {cronPreviewState && "times" in cronPreviewState && (
-                      <div className="text-xs text-muted-foreground space-y-0.5 tabular-nums">
-                        {cronPreviewState.times.map((iso) => (
-                          <div key={iso} className="flex items-center gap-1.5">
-                            <span className="text-emerald-500">▸</span>
-                            {formatInTz(iso, form.timezone || "UTC")}
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                    {cronPreviewState && "error" in cronPreviewState && (
-                      <p className="text-xs text-destructive">{cronPreviewState.error}</p>
-                    )}
-                    <details className="text-xs text-muted-foreground">
-                      <summary className="cursor-pointer hover:text-foreground">Cron reference</summary>
-                      <div className="mt-2 rounded-md border bg-muted/50 p-3 space-y-2 overflow-x-auto">
-                        <p className="text-muted-foreground mb-2">Format: <code className="bg-muted px-1 rounded">sec min hour dom month dow</code></p>
-                        <p className="text-muted-foreground text-[11px]">6 fields required. <code>sec</code> is usually <code>0</code>.</p>
-                        <table className="w-full">
-                          <thead>
-                            <tr className="border-b">
-                              <th className="text-left py-1 pr-4">Expression</th>
-                              <th className="text-left py-1">Meaning</th>
-                            </tr>
-                          </thead>
-                          <tbody className="[&_tr]:border-b [&_tr:last-child]:border-0">
-                            <tr><td className="py-1 pr-4"><code className="bg-muted px-1 rounded">0 */5 * * * *</code></td><td className="py-1">Every 5 minutes</td></tr>
-                            <tr><td className="py-1 pr-4"><code className="bg-muted px-1 rounded">0 */15 * * * *</code></td><td className="py-1">Every 15 minutes</td></tr>
-                            <tr><td className="py-1 pr-4"><code className="bg-muted px-1 rounded">0 * * * * *</code></td><td className="py-1">Every minute</td></tr>
-                            <tr><td className="py-1 pr-4"><code className="bg-muted px-1 rounded">0 0 * * * *</code></td><td className="py-1">Every hour at :00</td></tr>
-                            <tr><td className="py-1 pr-4"><code className="bg-muted px-1 rounded">0 0 0 * * *</code></td><td className="py-1">Daily at midnight</td></tr>
-                            <tr><td className="py-1 pr-4"><code className="bg-muted px-1 rounded">0 0 9 * * 1-5</code></td><td className="py-1">9:00 AM, Mon–Fri</td></tr>
-                            <tr><td className="py-1 pr-4"><code className="bg-muted px-1 rounded">0 0 0 1 * *</code></td><td className="py-1">Midnight on 1st of every month</td></tr>
-                            <tr><td className="py-1 pr-4"><code className="bg-muted px-1 rounded">0 30 2 * * 0</code></td><td className="py-1">2:30 AM every Sunday</td></tr>
-                            <tr><td className="py-1 pr-4"><code className="bg-muted px-1 rounded">0 0 0,12 * * *</code></td><td className="py-1">Midnight and noon daily</td></tr>
-                          </tbody>
-                        </table>
-                      </div>
-                    </details>
+                    </Field>
                   </div>
-                ) : (
-                  <Input
-                    type="number"
-                    value={form.delay_secs}
-                    onChange={(e) => setForm({ ...form, delay_secs: e.target.value })}
-                    placeholder="Seconds"
-                  />
-                )}
-              </div>
-            </div>
 
-            {form.task_type === "http" ? (
-              <>
-                <div className="flex gap-3">
-                  <div className="w-24 space-y-1.5">
-                    <Label>{tr("Method")}</Label>
-                    <Select value={form.http_method} onValueChange={(v) => setForm({ ...form, http_method: v || "GET" })}>
-                      <SelectTrigger>
+                  {form.schedule_type === "cron" ? (
+                    <>
+                      <Field>
+                        <FieldLabel htmlFor="task-cron">Cron</FieldLabel>
+                        <Input
+                          id="task-cron"
+                          value={form.cron_expr}
+                          onChange={(e) => setForm({ ...form, cron_expr: e.target.value })}
+                          placeholder="0 */5 * * * *"
+                          className="font-mono"
+                        />
+                        <ToggleGroup
+                          variant="outline"
+                          size="sm"
+                          className="flex-wrap"
+                          value={cronPresets.some((p) => p.expr === form.cron_expr) ? [form.cron_expr] : []}
+                          onValueChange={(values) => {
+                            const expr = values[0];
+                            if (expr) setForm((f) => ({ ...f, cron_expr: expr }));
+                          }}
+                        >
+                          {cronPresets.map((preset) => (
+                            <ToggleGroupItem key={preset.expr} value={preset.expr}>
+                              {preset.label}
+                            </ToggleGroupItem>
+                          ))}
+                        </ToggleGroup>
+                      </Field>
+
+                      {cronPreviewState && "times" in cronPreviewState && (
+                        <Alert>
+                          <AlarmClock />
+                          <AlertTitle>{tr("Next runs")}</AlertTitle>
+                          <AlertDescription className="space-y-0.5 tabular-nums">
+                            {cronPreviewState.times.map((iso) => (
+                              <div key={iso}>{formatInTz(iso, form.timezone || "UTC")}</div>
+                            ))}
+                          </AlertDescription>
+                        </Alert>
+                      )}
+                      {cronPreviewState && "error" in cronPreviewState && (
+                        <Alert variant="destructive">
+                          <AlertCircle />
+                          <AlertTitle>{tr("Invalid cron expression")}</AlertTitle>
+                          <AlertDescription>{cronPreviewState.error}</AlertDescription>
+                        </Alert>
+                      )}
+
+                      <details className="text-xs text-muted-foreground">
+                        <summary className="cursor-pointer hover:text-foreground">{tr("Cron reference")}</summary>
+                        <div className="mt-2 overflow-x-auto rounded-lg border bg-muted/50 p-3">
+                          <p className="mb-2">
+                            {tr("Format")}: <code className="rounded bg-muted px-1">sec min hour dom month dow</code>
+                          </p>
+                          <Table>
+                            <TableHeader>
+                              <TableRow>
+                                <TableHead>{tr("Expression")}</TableHead>
+                                <TableHead>{tr("Meaning")}</TableHead>
+                              </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                              {cronReference.map(([expr, meaning]) => (
+                                <TableRow key={expr}>
+                                  <TableCell className="py-1.5 font-mono text-xs">
+                                    <code className="rounded bg-muted px-1">{expr}</code>
+                                  </TableCell>
+                                  <TableCell className="py-1.5 text-xs">{meaning}</TableCell>
+                                </TableRow>
+                              ))}
+                            </TableBody>
+                          </Table>
+                        </div>
+                      </details>
+                    </>
+                  ) : (
+                    <Field>
+                      <FieldLabel htmlFor="task-delay">{tr("Delay (seconds)")}</FieldLabel>
+                      <Input
+                        id="task-delay"
+                        type="number"
+                        value={form.delay_secs}
+                        onChange={(e) => setForm({ ...form, delay_secs: e.target.value })}
+                        placeholder="Seconds"
+                      />
+                    </Field>
+                  )}
+
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <Field>
+                      <FieldLabel htmlFor="task-timeout">{tr("Timeout (s)")}</FieldLabel>
+                      <Input
+                        id="task-timeout"
+                        type="number"
+                        value={form.timeout_secs}
+                        onChange={(e) => setForm({ ...form, timeout_secs: e.target.value })}
+                      />
+                    </Field>
+                    <Field>
+                      <FieldLabel htmlFor="task-retries">{tr("Retries")}</FieldLabel>
+                      <Input
+                        id="task-retries"
+                        type="number"
+                        value={form.max_retries}
+                        onChange={(e) => setForm({ ...form, max_retries: e.target.value })}
+                      />
+                    </Field>
+                    <Field>
+                      <FieldLabel htmlFor="task-concurrent">{tr("Max concurrent")}</FieldLabel>
+                      <Input
+                        id="task-concurrent"
+                        type="number"
+                        value={form.max_concurrent}
+                        onChange={(e) => setForm({ ...form, max_concurrent: e.target.value })}
+                      />
+                      <FieldDescription>{tr("0 = unlimited")}</FieldDescription>
+                    </Field>
+                    <Field>
+                      <FieldLabel htmlFor="task-tags">{tr("Tags")}</FieldLabel>
+                      <Input
+                        id="task-tags"
+                        value={form.tags}
+                        placeholder="prod, daily"
+                        onChange={(e) => setForm({ ...form, tags: e.target.value })}
+                      />
+                      <FieldDescription>{tr("Comma separated")}</FieldDescription>
+                    </Field>
+                  </div>
+                </FieldGroup>
+              </FieldSet>
+
+              <FieldSeparator />
+
+              <FieldSet>
+                <FieldLegend variant="label">{tr("Automation")}</FieldLegend>
+                <FieldGroup className="gap-4">
+                  <Field>
+                    <FieldLabel>{tr("Trigger chain")}</FieldLabel>
+                    <Select
+                      value={form.trigger_on}
+                      onValueChange={(v) => setForm({ ...form, trigger_on: v as TaskForm["trigger_on"] })}
+                    >
+                      <SelectTrigger className="w-48">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="GET">GET</SelectItem>
-                        <SelectItem value="POST">POST</SelectItem>
-                        <SelectItem value="PUT">PUT</SelectItem>
-                        <SelectItem value="DELETE">DELETE</SelectItem>
+                        <SelectItem value="success">{tr("On success")}</SelectItem>
+                        <SelectItem value="failure">{tr("On failure")}</SelectItem>
+                        <SelectItem value="always">{tr("Always")}</SelectItem>
                       </SelectContent>
                     </Select>
-                  </div>
-                  <div className="flex-1 space-y-1.5">
-                    <Label>{tr("URL")}</Label>
-                    <Input value={form.http_url} onChange={(e) => setForm({ ...form, http_url: e.target.value })} placeholder="https://example.com/api" />
-                  </div>
-                </div>
-                <div className="space-y-1.5">
-                  <Label>{tr("Body (optional)")}</Label>
-                  <Textarea
-                    value={form.http_body}
-                    onChange={(e) => setForm({ ...form, http_body: e.target.value })}
-                    placeholder={'{\n  "key": "value"\n}'}
-                    className="font-mono min-h-[80px]"
-                  />
-                </div>
-              </>
-            ) : (
-              <div className="space-y-1.5">
-                <Label>{tr("Command")}</Label>
-                <Textarea
-                  value={form.shell_cmd}
-                  onChange={(e) => setForm({ ...form, shell_cmd: e.target.value })}
-                  placeholder="echo hello"
-                  className="font-mono min-h-[64px]"
-                  rows={2}
-                />
-              </div>
-            )}
+                    {otherTasks.length > 0 && (
+                      <ScrollArea className="h-32 rounded-lg border">
+                        <div className="flex flex-col gap-2.5 p-3">
+                          {otherTasks.map((t) => (
+                            <Field key={t.id} orientation="horizontal">
+                              <Checkbox
+                                id={`trigger-${t.id}`}
+                                checked={form.trigger_task_ids.includes(t.id)}
+                                onCheckedChange={(checked) => {
+                                  setForm((f) => ({
+                                    ...f,
+                                    trigger_task_ids: checked
+                                      ? [...f.trigger_task_ids, t.id]
+                                      : f.trigger_task_ids.filter((id) => id !== t.id),
+                                  }));
+                                }}
+                              />
+                              <FieldLabel htmlFor={`trigger-${t.id}`} className="font-normal">
+                                {t.name}
+                              </FieldLabel>
+                            </Field>
+                          ))}
+                        </div>
+                      </ScrollArea>
+                    )}
+                    <FieldDescription>{tr("Run the selected tasks when this task finishes.")}</FieldDescription>
+                  </Field>
 
-            <div className="space-y-1.5">
-              <Label>{tr("Trigger chain")}</Label>
-              <Select value={form.trigger_on} onValueChange={(v) => setForm({ ...form, trigger_on: v as TaskForm["trigger_on"] })}>
-                <SelectTrigger className="w-40">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="success">{tr("On success")}</SelectItem>
-                  <SelectItem value="failure">{tr("On failure")}</SelectItem>
-                  <SelectItem value="always">{tr("Always")}</SelectItem>
-                </SelectContent>
-              </Select>
-              {tasks.filter((t) => t.id !== editingId).length > 0 && (
-                <div className="rounded-lg border border-border/50 p-2.5 space-y-1.5 max-h-36 overflow-y-auto">
-                  {tasks.filter((t) => t.id !== editingId).map((t) => (
-                    <label key={t.id} className="flex items-center gap-2 text-sm cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={form.trigger_task_ids.includes(t.id)}
-                        onChange={(e) => {
-                          setForm((f) => ({
-                            ...f,
-                            trigger_task_ids: e.target.checked
-                              ? [...f.trigger_task_ids, t.id]
-                              : f.trigger_task_ids.filter((id) => id !== t.id),
-                          }));
-                        }}
-                        className="accent-primary"
-                      />
-                      <span className="truncate">{t.name}</span>
-                    </label>
-                  ))}
-                </div>
-              )}
-              <p className="text-xs text-muted-foreground">
-                {tr("Run the selected tasks when this task finishes.")}
-              </p>
-            </div>
+                  <Field orientation="horizontal">
+                    <FieldContent>
+                      <FieldLabel htmlFor="task-missed">{tr("Missed-run alert")}</FieldLabel>
+                      <FieldDescription>
+                        {tr("Alert when a scheduled run never starts (5 min grace)")}
+                      </FieldDescription>
+                    </FieldContent>
+                    <Switch
+                      id="task-missed"
+                      checked={form.missed_alert}
+                      onCheckedChange={(checked) => setForm({ ...form, missed_alert: checked })}
+                    />
+                  </Field>
 
-            <div className="space-y-1.5">
-              <Label>{tr("Notification")}</Label>
-              <div className="flex gap-3">
-                <Select value={form.notify_type} onValueChange={(v) => setForm({ ...form, notify_type: v as TaskForm["notify_type"] })}>
-                  <SelectTrigger className="w-32">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="none">{tr("None")}</SelectItem>
-                    <SelectItem value="webhook">Webhook</SelectItem>
-                    <SelectItem value="feishu">飞书</SelectItem>
-                    <SelectItem value="dingtalk">钉钉</SelectItem>
-                  </SelectContent>
-                </Select>
-                <label className="flex items-center gap-1.5 text-xs text-muted-foreground whitespace-nowrap cursor-pointer self-center" title={tr("Alert when a scheduled run never starts (5 min grace)")}>
-                  <input
-                    type="checkbox"
-                    checked={form.missed_alert}
-                    onChange={(e) => setForm({ ...form, missed_alert: e.target.checked })}
-                    className="h-3.5 w-3.5 accent-[var(--primary)]"
-                  />
-                  {tr("Missed-run alert")}
-                </label>
-                <label className="flex items-center gap-1.5 text-xs text-muted-foreground whitespace-nowrap cursor-pointer self-center" title={tr("Run the missed schedule once on startup (within 24h)")}>
-                  <input
-                    type="checkbox"
-                    checked={form.catchup}
-                    onChange={(e) => setForm({ ...form, catchup: e.target.checked })}
-                    className="h-3.5 w-3.5 accent-[var(--primary)]"
-                  />
-                  {tr("Catch-up on restart")}
-                </label>
-                {form.notify_type !== "none" && (
-                  <Input
-                    value={form.notify_url}
-                    onChange={(e) => setForm({ ...form, notify_url: e.target.value })}
-                    placeholder="https://open.feishu.cn/open-apis/bot/v2/hook/..."
-                    className="flex-1 font-mono"
-                  />
-                )}
-              </div>
-              {editingId && form.notify_type !== "none" && (
-                <div>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={testingNotify}
-                    onClick={async () => {
-                      if (!editingId) return;
-                      setTestingNotify(true);
-                      try {
-                        const r = await testNotification(editingId);
-                        if (r.delivered) toast.success(tr("Test notification delivered"));
-                        else toast.error(`${tr("Test failed")}: ${r.detail}`);
-                      } catch (e) {
-                        toast.error(e instanceof Error ? e.message : String(e));
-                      } finally {
-                        setTestingNotify(false);
-                      }
-                    }}
-                  >
-                    {testingNotify ? tr("Sending...") : tr("Send test notification")}
-                  </Button>
-                </div>
-              )}
-              {form.notify_type !== "none" && (
-                <p className="text-xs text-muted-foreground">
-                  任务失败时推送,失败后恢复会再推一条。
-                </p>
-              )}
-            </div>
+                  <Field orientation="horizontal">
+                    <FieldContent>
+                      <FieldLabel htmlFor="task-catchup">{tr("Catch-up on restart")}</FieldLabel>
+                      <FieldDescription>
+                        {tr("Run the missed schedule once on startup (within 24h)")}
+                      </FieldDescription>
+                    </FieldContent>
+                    <Switch
+                      id="task-catchup"
+                      checked={form.catchup}
+                      onCheckedChange={(checked) => setForm({ ...form, catchup: checked })}
+                    />
+                  </Field>
+                </FieldGroup>
+              </FieldSet>
+
+              <FieldSeparator />
+
+              <FieldSet>
+                <FieldLegend variant="label">{tr("Notification")}</FieldLegend>
+                <FieldGroup className="gap-4">
+                  <Field>
+                    <FieldLabel>{tr("Notification")}</FieldLabel>
+                    <Select
+                      value={form.notify_type}
+                      onValueChange={(v) => setForm({ ...form, notify_type: v as TaskForm["notify_type"] })}
+                    >
+                      <SelectTrigger className="w-48">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="none">{tr("None")}</SelectItem>
+                        <SelectItem value="webhook">Webhook</SelectItem>
+                        <SelectItem value="feishu">飞书</SelectItem>
+                        <SelectItem value="dingtalk">钉钉</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </Field>
+                  {form.notify_type !== "none" && (
+                    <>
+                      <Field>
+                        <FieldLabel htmlFor="task-notify-url">{tr("URL")}</FieldLabel>
+                        <Input
+                          id="task-notify-url"
+                          value={form.notify_url}
+                          onChange={(e) => setForm({ ...form, notify_url: e.target.value })}
+                          placeholder="https://open.feishu.cn/open-apis/bot/v2/hook/..."
+                          className="font-mono"
+                        />
+                        <FieldDescription>
+                          {tr("Push on failure and again on recovery.")}
+                        </FieldDescription>
+                      </Field>
+                      {editingId && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="w-fit"
+                          disabled={testingNotify}
+                          onClick={async () => {
+                            if (!editingId) return;
+                            setTestingNotify(true);
+                            try {
+                              const r = await testNotification(editingId);
+                              if (r.delivered) toast.success(tr("Test notification delivered"));
+                              else toast.error(`${tr("Test failed")}: ${r.detail}`);
+                            } catch (e) {
+                              toast.error(e instanceof Error ? e.message : String(e));
+                            } finally {
+                              setTestingNotify(false);
+                            }
+                          }}
+                        >
+                          {testingNotify && <Loader2 className="animate-spin" />}
+                          {testingNotify ? tr("Sending...") : tr("Send test notification")}
+                        </Button>
+                      )}
+                    </>
+                  )}
+                </FieldGroup>
+              </FieldSet>
+            </FieldGroup>
           </div>
 
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setShowDialog(false)} disabled={submitting}>{tr("Cancel")}</Button>
+          <SheetFooter className="flex-row justify-end border-t p-4">
+            <Button variant="outline" onClick={() => setShowDialog(false)} disabled={submitting}>
+              {tr("Cancel")}
+            </Button>
             <Button onClick={handleSubmit} disabled={!form.name || submitting}>
+              {submitting && <Loader2 className="animate-spin" />}
               {submitting ? tr("Saving...") : editingId ? tr("Update") : tr("Create")}
             </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </SheetFooter>
+        </SheetContent>
+      </Sheet>
 
       <TaskDetailDrawer task={detailTask} onClose={() => setDetailTask(null)} />
 
