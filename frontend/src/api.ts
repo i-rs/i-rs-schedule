@@ -263,6 +263,17 @@ export async function listExecutions({
   return request<ExecutionPage>(`/api/executions?${params}`);
 }
 
+export async function deleteExecution(id: string): Promise<void> {
+  await request(`/api/executions/${encodeURIComponent(id)}`, { method: "DELETE" });
+}
+
+export async function deleteExecutions(ids: string[]): Promise<{ changed: number }> {
+  return request("/api/executions/batch", {
+    method: "POST",
+    body: JSON.stringify({ ids }),
+  });
+}
+
 export async function exportTasks(): Promise<{ version: string; tasks: Task[] }> {
   return request("/api/export/tasks");
 }

@@ -75,6 +75,71 @@ pub(super) fn register(router: &mut Router, db: Arc<Db>, executor: Arc<Executor>
         }
     });
 
+    // 删除单条执行记录:running 状态不允许删除。
+    let db_del = db.clone();
+    let ev_del = executor.events().clone();
+    router.delete("/api/executions/:id", move |req: Request| {
+        let db = db_del.clone();
+        let ev = ev_del.clone();
+        async move {
+            let id: String = req.param("id").map_err(|_| err_msg(400, "missing id"))?;
+            let Some(exec) = db
+                .get_execution(&id)
+                .await
+                .map_err(|e| err_msg(500, format!("db error: {e}")))?
+            else {
+                return Err(err_msg(404, "not found"));
+            };
+            if exec.status == "running" {
+                return Err(err_msg(409, "cannot delete running execution"));
+            }
+            let deleted = db
+                .delete_execution(&id)
+                .await
+                .map_err(|e| err_msg(500, format!("db error: {e}")))?;
+            if !deleted {
+                return Err(err_msg(404, "not found"));
+            }
+            let _ = db
+                .audit("execution.delete", &format!("deleted execution {id}"))
+                .await;
+            ev.bump();
+            ok(serde_json::json!({ "deleted": true }))
+        }
+    });
+
+    // 批量删除执行记录:自动跳过 running 状态的记录。
+    let db_batch = db.clone();
+    let ev_batch = executor.events().clone();
+    router.post("/api/executions/batch", move |mut req: Request| {
+        let db = db_batch.clone();
+        let ev = ev_batch.clone();
+        async move {
+            #[derive(Deserialize)]
+            struct BatchBody {
+                ids: Vec<String>,
+            }
+            let body: BatchBody = req
+                .body()
+                .await
+                .map_err(|e| err_msg(400, format!("invalid body: {e}")))?;
+            let changed = db
+                .delete_executions(&body.ids)
+                .await
+                .map_err(|e| err_msg(500, format!("db error: {e}")))?;
+            if changed > 0 {
+                let _ = db
+                    .audit(
+                        "execution.delete",
+                        &format!("batch deleted {changed} executions"),
+                    )
+                    .await;
+                ev.bump();
+            }
+            ok(serde_json::json!({ "changed": changed }))
+        }
+    });
+
     // 实时输出:长轮询。live 条目存在 → 按 cursor 等新快照;
     // 不存在(已完成 / 重启后)→ 回落 DB,done 即终止前端轮询。
     {

@@ -835,6 +835,42 @@ impl Db {
         .await
     }
 
+    /// 删除单条执行记录(running 状态不删);返回是否实际删除。
+    pub async fn delete_execution(&self, id: &str) -> anyhow::Result<bool> {
+        let pool = self.pool.clone();
+        let id = id.to_string();
+        spawn_db(pool, move |conn| {
+            let affected = conn.execute(
+                "DELETE FROM task_executions WHERE id = ?1 AND status != 'running'",
+                params![id],
+            )?;
+            Ok(affected > 0)
+        })
+        .await
+    }
+
+    /// 批量删除执行记录(running 状态跳过);返回实际删除行数。
+    pub async fn delete_executions(&self, ids: &[String]) -> anyhow::Result<u64> {
+        if ids.is_empty() {
+            return Ok(0);
+        }
+        let pool = self.pool.clone();
+        let ids = ids.to_vec();
+        spawn_db(pool, move |conn| {
+            let tx = conn.unchecked_transaction()?;
+            let mut deleted = 0u64;
+            for id in &ids {
+                deleted += tx.execute(
+                    "DELETE FROM task_executions WHERE id = ?1 AND status != 'running'",
+                    params![id],
+                )? as u64;
+            }
+            tx.commit()?;
+            Ok(deleted)
+        })
+        .await
+    }
+
     /// 查询某任务在指定 execution 之前最近的一条记录(恢复通知的判定依据)。
     pub async fn get_previous_execution(
         &self,
@@ -1495,6 +1531,39 @@ mod execution_tests {
         assert!(ExecCursor::decode("not-a-cursor").is_none());
         assert!(ExecCursor::decode("_id").is_none());
         assert!(ExecCursor::decode("ts_").is_none());
+
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[tokio::test]
+    async fn delete_executions_skips_running() {
+        let (db, dir) = temp_db();
+        let task = Task::new(
+            "t1".into(),
+            TaskType::Shell { cmd: "true".into() },
+            ScheduleConfig::Once { delay_secs: 60 },
+        );
+        db.create_task(&task).await.unwrap();
+        for row in [
+            exec("ok", &task.id, "success", "2026-01-01T00:00:01.000Z"),
+            exec("run", &task.id, "running", "2026-01-01T00:00:02.000Z"),
+            exec("ok2", &task.id, "failure", "2026-01-01T00:00:03.000Z"),
+        ] {
+            db.create_execution(&row).await.unwrap();
+        }
+
+        assert!(!db.delete_execution("run").await.unwrap());
+        assert!(db.delete_execution("ok").await.unwrap());
+        assert!(db.get_execution("ok").await.unwrap().is_none());
+        assert!(db.get_execution("run").await.unwrap().is_some());
+
+        let changed = db
+            .delete_executions(&["ok2".into(), "run".into(), "missing".into()])
+            .await
+            .unwrap();
+        assert_eq!(changed, 1);
+        assert!(db.get_execution("ok2").await.unwrap().is_none());
+        assert!(db.get_execution("run").await.unwrap().is_some());
 
         std::fs::remove_dir_all(&dir).ok();
     }

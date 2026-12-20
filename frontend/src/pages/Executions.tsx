@@ -12,9 +12,12 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Alert, AlertTitle } from "@/components/ui/alert";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Card, CardContent } from "@/components/ui/card";
@@ -34,7 +37,13 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
-import { listTasks, type TaskExecution, type Task } from "@/api";
+import {
+  listTasks,
+  deleteExecution,
+  deleteExecutions,
+  type TaskExecution,
+  type Task,
+} from "@/api";
 import { toast } from "@/hooks/useToast";
 import { useApi } from "@/hooks/useApi";
 import { useExecutionFeed } from "@/hooks/useExecutionFeed";
@@ -53,6 +62,7 @@ import {
   Inbox,
   Eye,
   Loader2,
+  Trash2,
 } from "lucide-react";
 
 const statusIcons: Record<string, typeof CheckCircle2> = {
@@ -80,6 +90,9 @@ export default function Executions() {
   const [filterTaskId, setFilterTaskId] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
   const [detailExec, setDetailExec] = useState<TaskExecution | null>(null);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [deleteTargets, setDeleteTargets] = useState<TaskExecution[] | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const { data: tasksData, reload: reloadTasks, error: tasksError } = useApi<Task[]>(listTasks, []);
   const tasks = tasksData ?? [];
@@ -111,11 +124,52 @@ export default function Executions() {
   }, [tasksError]);
 
   const hasFilters = statusFilter !== "all" || filterTaskId !== "all";
+  const selectableExecs = execs.filter((e) => e.status !== "running");
+  const selectedExecs = execs.filter((e) => selected.has(e.id));
+
+  const toggleSelected = (id: string, checked: boolean) => {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (checked) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  };
+
+  const confirmDelete = async () => {
+    if (!deleteTargets || deleteTargets.length === 0) return;
+    setDeleting(true);
+    try {
+      if (deleteTargets.length === 1) {
+        await deleteExecution(deleteTargets[0].id);
+        toast.success(t("Execution deleted"));
+      } else {
+        const r = await deleteExecutions(deleteTargets.map((e) => e.id));
+        toast.success(tf("Deleted {n}", { n: r.changed }));
+      }
+      if (detailExec && deleteTargets.some((e) => e.id === detailExec.id)) {
+        setDetailExec(null);
+      }
+      setDeleteTargets(null);
+      setSelected(new Set());
+      await reload();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : String(e));
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <Tabs value={statusFilter} onValueChange={setStatusFilter}>
+        <Tabs
+          value={statusFilter}
+          onValueChange={(v) => {
+            setStatusFilter(v);
+            setSelected(new Set());
+          }}
+        >
           <TabsList className="flex-wrap">
             <TabsTrigger value="all">{t("All")}</TabsTrigger>
             <TabsTrigger value="success">{t("Success")}</TabsTrigger>
@@ -129,6 +183,7 @@ export default function Executions() {
             value={filterTaskId}
             onValueChange={(v) => {
               setFilterTaskId(v || "all");
+              setSelected(new Set());
             }}
           >
             <SelectTrigger className="w-full sm:w-48">
@@ -154,6 +209,26 @@ export default function Executions() {
           </Button>
         </div>
       </div>
+
+      {selectedExecs.length > 0 && (
+        <Alert className="grid-cols-[1fr_auto] items-center gap-2 py-2">
+          <AlertTitle className="mb-0 text-sm tabular-nums">
+            {tf("{n} selected", { n: selectedExecs.length })}
+          </AlertTitle>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              size="sm"
+              variant="destructive"
+              onClick={() => setDeleteTargets(selectedExecs)}
+            >
+              <Trash2 /> {t("Delete selected")}
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>
+              {t("Cancel")}
+            </Button>
+          </div>
+        </Alert>
+      )}
 
       {loading ? (
         <Card className="py-0">
@@ -193,14 +268,29 @@ export default function Executions() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead className="pl-4">{t("Status")}</TableHead>
+                    <TableHead className="w-10 pl-4">
+                      <Checkbox
+                        aria-label={t("Select all")}
+                        disabled={selectableExecs.length === 0}
+                        checked={
+                          selectableExecs.length > 0 &&
+                          selectableExecs.every((e) => selected.has(e.id))
+                        }
+                        onCheckedChange={(checked) => {
+                          setSelected(
+                            checked ? new Set(selectableExecs.map((e) => e.id)) : new Set(),
+                          );
+                        }}
+                      />
+                    </TableHead>
+                    <TableHead>{t("Status")}</TableHead>
                     <TableHead>{t("Task")}</TableHead>
                     <TableHead className="hidden sm:table-cell">{t("Attempt")}</TableHead>
                     <TableHead className="hidden md:table-cell">{t("HTTP Status")}</TableHead>
                     <TableHead>{t("Started")}</TableHead>
                     <TableHead className="hidden lg:table-cell">{t("Duration")}</TableHead>
                     <TableHead className="pr-4 text-right">
-                      <span className="sr-only">{t("Execution Details")}</span>
+                      <span className="sr-only">{t("Actions")}</span>
                     </TableHead>
                   </TableRow>
                 </TableHeader>
@@ -220,9 +310,18 @@ export default function Executions() {
                       <TableRow
                         key={e.id}
                         className="cursor-pointer"
+                        data-state={selected.has(e.id) ? "selected" : undefined}
                         onClick={() => setDetailExec(e)}
                       >
-                        <TableCell className="pl-4">
+                        <TableCell className="pl-4" onClick={(ev) => ev.stopPropagation()}>
+                          <Checkbox
+                            aria-label={e.id}
+                            disabled={e.status === "running"}
+                            checked={selected.has(e.id)}
+                            onCheckedChange={(checked) => toggleSelected(e.id, checked)}
+                          />
+                        </TableCell>
+                        <TableCell>
                           <Badge variant={badgeVariant}>
                             <Icon />
                             {statusText(e.status)}
@@ -246,11 +345,31 @@ export default function Executions() {
                         <TableCell className="hidden text-xs text-muted-foreground tabular-nums lg:table-cell">
                           {fmtDuration(e.started_at, e.finished_at) ?? "—"}
                         </TableCell>
-                        <TableCell className="pr-4 text-right">
-                          <Button size="icon-xs" variant="ghost" title={t("Execution Details")}>
-                            <Eye />
-                            <span className="sr-only">{t("Execution Details")}</span>
-                          </Button>
+                        <TableCell className="pr-4 text-right" onClick={(ev) => ev.stopPropagation()}>
+                          <div className="flex items-center justify-end gap-1">
+                            <Button
+                              size="icon-xs"
+                              variant="ghost"
+                              title={
+                                e.status === "running"
+                                  ? t("Cannot delete running execution")
+                                  : t("Delete")
+                              }
+                              disabled={e.status === "running"}
+                              onClick={() => setDeleteTargets([e])}
+                            >
+                              <Trash2 className="text-destructive" />
+                              <span className="sr-only">{t("Delete")}</span>
+                            </Button>
+                            <Button
+                              size="icon-xs"
+                              variant="ghost"
+                              title={t("Execution Details")}
+                            >
+                              <Eye />
+                              <span className="sr-only">{t("Execution Details")}</span>
+                            </Button>
+                          </div>
                         </TableCell>
                       </TableRow>
                     );
@@ -336,6 +455,38 @@ export default function Executions() {
               </div>
             </>
           )}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={deleteTargets !== null} onOpenChange={(open) => !open && setDeleteTargets(null)}>
+        <DialogContent className="sm:max-w-sm" showCloseButton={false}>
+          <DialogHeader>
+            <DialogTitle>
+              {deleteTargets && deleteTargets.length > 1
+                ? t("Delete Executions")
+                : t("Delete Execution")}
+            </DialogTitle>
+            <DialogDescription>
+              {deleteTargets && deleteTargets.length > 1
+                ? tf("Delete {n} selected execution records? This cannot be undone.", {
+                    n: deleteTargets.length,
+                  })
+                : t("Delete this execution record? This cannot be undone.")}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setDeleteTargets(null)}
+              disabled={deleting}
+            >
+              {t("Cancel")}
+            </Button>
+            <Button variant="destructive" onClick={() => void confirmDelete()} disabled={deleting}>
+              {deleting && <Loader2 className="animate-spin" />}
+              {t("Delete")}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>
