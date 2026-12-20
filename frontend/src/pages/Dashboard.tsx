@@ -29,9 +29,11 @@ import {
   listTasks,
   listExecutions,
   dailyStats,
+  getHealth,
   type Task,
   type TaskExecution,
   type DailyStat,
+  type HealthStatus,
 } from "@/api";
 import { toast } from "@/hooks/useToast";
 import { useApi } from "@/hooks/useApi";
@@ -48,12 +50,15 @@ import {
 } from "@/components/ui/chart";
 
 export default function Dashboard() {
-  const { data, loading, error, reload } = useApi<[Task[], TaskExecution[], DailyStat[]]>(
+  const { data, loading, error, reload } = useApi<
+    [Task[], TaskExecution[], DailyStat[], HealthStatus]
+  >(
     () =>
       Promise.all([
         listTasks(),
         listExecutions({ limit: 20 }).then((page) => page.items),
         dailyStats(),
+        getHealth(),
       ]),
     [],
   );
@@ -68,7 +73,7 @@ export default function Dashboard() {
   const lang = useLang();
   void lang;
 
-  const [tasks, execs, daily] = data ?? [[], [], []];
+  const [tasks, execs, daily, health] = data ?? [[], [], [], null];
   const enabled = tasks.filter((task) => task.enabled).length;
   const recent = execs.slice(0, 10);
   const taskName = (id: string) => tasks.find((task) => task.id === id)?.name ?? id.slice(0, 8);
@@ -261,6 +266,29 @@ export default function Dashboard() {
               </TableBody>
             </Table>
           )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>{t("System")}</CardTitle>
+          <CardDescription>{t("Runtime version and service status")}</CardDescription>
+        </CardHeader>
+        <CardContent className="grid gap-4 sm:grid-cols-2 @3xl/main:grid-cols-4">
+          {[
+            { label: "Version", value: health ? `v${health.version}` : "—" },
+            { label: "Status", value: health?.status ?? "—" },
+            {
+              label: "Maintenance",
+              value: health ? (health.maintenance ? t("On") : t("Off")) : "—",
+            },
+            { label: "Last backup", value: health?.last_backup ?? "—" },
+          ].map((item) => (
+            <div key={item.label} className="space-y-1">
+              <p className="text-xs text-muted-foreground">{t(item.label)}</p>
+              <p className="text-sm font-medium tabular-nums">{item.value}</p>
+            </div>
+          ))}
         </CardContent>
       </Card>
     </div>

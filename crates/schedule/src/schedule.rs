@@ -1,7 +1,119 @@
 use crate::db::Task;
 use chrono_tz::Tz;
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeSet;
 use std::time::Duration;
+
+/// 解析标准 cron 表达式(秒 分 时 日 月 周 [年])。
+///
+/// `cron` crate 的星期编号是 1=周日..7=周六,且不接受 0;标准 cron 是
+/// 0/7=周日、1=周一..6=周六。这里先把周字段按标准语义展开成星期缩写
+/// (cron crate 对名称的映射是正确的),再交给 crate 解析。
+pub fn parse_cron(expr: &str) -> Result<cron::Schedule, String> {
+    let trimmed = expr.trim();
+    let parse_raw = || {
+        trimmed
+            .parse::<cron::Schedule>()
+            .map_err(|e| format!("invalid cron expr {expr:?}: {e}"))
+    };
+    if trimmed.is_empty() || trimmed.starts_with('@') {
+        return parse_raw();
+    }
+    let fields: Vec<&str> = trimmed.split_whitespace().collect();
+    if fields.len() != 6 && fields.len() != 7 {
+        return parse_raw();
+    }
+    let dow = normalize_dow(fields[5]).map_err(|e| format!("invalid cron expr {expr:?}: {e}"))?;
+    let mut normalized: Vec<String> = fields.iter().map(|s| s.to_string()).collect();
+    normalized[5] = dow;
+    normalized
+        .join(" ")
+        .parse::<cron::Schedule>()
+        .map_err(|e| format!("invalid cron expr {expr:?}: {e}"))
+}
+
+/// 将标准星期字段展开为 cron crate 可识别的星期名称列表。
+fn normalize_dow(field: &str) -> Result<String, String> {
+    const NAMES: [&str; 7] = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
+
+    fn parse_day(tok: &str) -> Result<u32, String> {
+        let lower = tok.trim().to_ascii_lowercase();
+        let named = match lower.as_str() {
+            "sun" | "sunday" => Some(0),
+            "mon" | "monday" => Some(1),
+            "tue" | "tues" | "tuesday" => Some(2),
+            "wed" | "wednesday" => Some(3),
+            "thu" | "thurs" | "thursday" => Some(4),
+            "fri" | "friday" => Some(5),
+            "sat" | "saturday" => Some(6),
+            _ => None,
+        };
+        if let Some(d) = named {
+            return Ok(d);
+        }
+        let n: u32 = lower
+            .parse()
+            .map_err(|_| format!("invalid day of week {tok:?}"))?;
+        if n > 7 {
+            return Err(format!("day of week out of range: {n}"));
+        }
+        Ok(n)
+    }
+
+    let field = field.trim();
+    if field == "?" {
+        return Ok("*".into());
+    }
+    let mut days = BTreeSet::new();
+    for part in field.split(',') {
+        let part = part.trim();
+        if part.is_empty() {
+            return Err("empty day of week item".into());
+        }
+        let (base, step) = match part.split_once('/') {
+            Some((base, step)) => {
+                let step: u32 = step
+                    .trim()
+                    .parse()
+                    .map_err(|_| format!("invalid day of week step {step:?}"))?;
+                if step == 0 {
+                    return Err("day of week step must be > 0".into());
+                }
+                (base.trim(), step)
+            }
+            None => (part, 1),
+        };
+        if base == "*" {
+            for day in (0..7).step_by(step as usize) {
+                days.insert(day);
+            }
+        } else if let Some((start, end)) = base.split_once('-') {
+            let start = parse_day(start)?;
+            let end = parse_day(end)?;
+            if start > end {
+                return Err(format!("invalid day of week range {base:?}"));
+            }
+            let mut day = start;
+            while day <= end {
+                days.insert(day % 7);
+                day += step;
+            }
+        } else if step != 1 {
+            return Err(format!("step is not allowed on single day {base:?}"));
+        } else {
+            days.insert(parse_day(base)? % 7);
+        }
+    }
+    if days.len() == 7 {
+        Ok("*".into())
+    } else {
+        Ok(days
+            .iter()
+            .map(|&d| NAMES[d as usize])
+            .collect::<Vec<_>>()
+            .join(","))
+    }
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
@@ -31,7 +143,7 @@ impl ScheduleConfig {
     /// cron 解析失败时回退到 1 小时并打 warn(防御 db 被直接写入绕过创建校验)。
     pub fn next_delay(&self, tz: Tz) -> Duration {
         match self {
-            ScheduleConfig::Cron { expr } => match expr.parse::<cron::Schedule>() {
+            ScheduleConfig::Cron { expr } => match parse_cron(expr) {
                 Ok(schedule) => {
                     let now = chrono::Utc::now();
                     match schedule.upcoming(tz).next() {
@@ -81,9 +193,9 @@ impl ScheduleConfig {
     /// 校验调度配置是否合法。cron 表达式无效时返回错误信息。
     pub fn validate(&self) -> Result<(), String> {
         match self {
-            ScheduleConfig::Cron { expr } => match expr.parse::<cron::Schedule>() {
+            ScheduleConfig::Cron { expr } => match parse_cron(expr) {
                 Ok(_) => Ok(()),
-                Err(e) => Err(format!("invalid cron expr {expr:?}: {e}")),
+                Err(e) => Err(e),
             },
             ScheduleConfig::Once { .. } => Ok(()),
         }
@@ -98,7 +210,7 @@ pub fn next_run_at(task: &Task) -> Option<String> {
     let tz = parse_timezone(&task.timezone);
     match &task.schedule {
         ScheduleConfig::Cron { expr } => {
-            let schedule = expr.parse::<cron::Schedule>().ok()?;
+            let schedule = parse_cron(expr).ok()?;
             schedule.upcoming(tz).next().map(|t| {
                 t.with_timezone(&chrono::Utc)
                     .to_rfc3339_opts(chrono::SecondsFormat::Millis, true)
@@ -170,6 +282,46 @@ mod tests {
         );
         let next = next_run_at(&t).unwrap();
         assert_eq!(next.get(11..13).unwrap(), "09");
+    }
+
+    #[test]
+    fn standard_dow_1_to_5_is_weekdays() {
+        use chrono::TimeZone;
+        let schedule = parse_cron("0 0 9 * * 1-5").unwrap();
+        let start = chrono_tz::Asia::Shanghai
+            .with_ymd_and_hms(2026, 12, 18, 0, 0, 0)
+            .unwrap();
+        let days: Vec<String> = schedule
+            .after(&start)
+            .take(5)
+            .map(|t| t.format("%a").to_string())
+            .collect();
+        assert_eq!(days, ["Fri", "Mon", "Tue", "Wed", "Thu"]);
+    }
+
+    #[test]
+    fn standard_dow_sunday_zero_and_seven() {
+        use chrono::TimeZone;
+        for expr in ["0 30 2 * * 0", "0 30 2 * * 7", "0 30 2 * * SUN"] {
+            let schedule = parse_cron(expr).unwrap();
+            let start = chrono_tz::Asia::Shanghai
+                .with_ymd_and_hms(2026, 12, 18, 0, 0, 0)
+                .unwrap();
+            let next = schedule.after(&start).next().unwrap();
+            assert_eq!(next.format("%a %H:%M").to_string(), "Sun 02:30");
+        }
+    }
+
+    #[test]
+    fn dow_normalization_supports_names_and_steps() {
+        assert_eq!(normalize_dow("*").unwrap(), "*");
+        assert_eq!(normalize_dow("?").unwrap(), "*");
+        assert_eq!(normalize_dow("1-7").unwrap(), "*");
+        assert_eq!(normalize_dow("*/2").unwrap(), "sun,tue,thu,sat");
+        assert_eq!(normalize_dow("mon-fri").unwrap(), "mon,tue,wed,thu,fri");
+        assert_eq!(normalize_dow("1,3,5").unwrap(), "mon,wed,fri");
+        assert!(normalize_dow("8").is_err());
+        assert!(normalize_dow("").is_err());
     }
 
     #[test]

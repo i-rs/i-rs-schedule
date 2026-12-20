@@ -112,6 +112,8 @@ import {
   Download,
   Upload,
   AlertCircle,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 
 interface TaskForm {
@@ -208,8 +210,13 @@ export default function Tasks() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [tagFilter, setTagFilter] = useState("all");
   const [batchBusy, setBatchBusy] = useState(false);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const tasks =
     tagFilter === "all" ? allTasks : allTasks.filter((t) => (t.tags ?? []).includes(tagFilter));
+  const pageCount = Math.max(1, Math.ceil(tasks.length / pageSize));
+  const currentPage = Math.min(page, pageCount);
+  const pageTasks = tasks.slice((currentPage - 1) * pageSize, currentPage * pageSize);
   const allTags = [...new Set(allTasks.flatMap((t) => t.tags ?? []))].sort();
   const otherTasks = allTasks.filter((t) => t.id !== editingId);
   const [cronPreviewState, setCronPreviewState] = useState<
@@ -221,6 +228,11 @@ export default function Tasks() {
   useEffect(() => {
     if (error) toast.error(`${tr("Failed to load tasks: ")}${error.message}`);
   }, [error]);
+
+  // 筛选或每页条数变化时回到第一页,避免页码越界。
+  useEffect(() => {
+    setPage(1);
+  }, [tagFilter, pageSize]);
 
   // cron 实时预览:输入停顿 400ms 后请求未来 5 次触发时间
   useEffect(() => {
@@ -584,9 +596,13 @@ export default function Tasks() {
                   <TableHead className="w-10 pl-4">
                     <Checkbox
                       aria-label={tr("Select all")}
-                      checked={tasks.length > 0 && tasks.every((t) => selected.has(t.id))}
+                      checked={pageTasks.length > 0 && pageTasks.every((t) => selected.has(t.id))}
                       onCheckedChange={(checked) => {
-                        setSelected(checked ? new Set(tasks.map((t) => t.id)) : new Set());
+                        setSelected(
+                          checked
+                            ? new Set([...selected, ...pageTasks.map((t) => t.id)])
+                            : new Set([...selected].filter((id) => !pageTasks.some((t) => t.id === id))),
+                        );
                       }}
                     />
                   </TableHead>
@@ -601,7 +617,7 @@ export default function Tasks() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {tasks.map((t) => {
+                {pageTasks.map((t) => {
                   const url = t.task_type.type === "http" ? t.task_type.url : t.task_type.cmd;
                   const TypeIcon = t.task_type.type === "http" ? Globe : Terminal;
                   return (
@@ -749,6 +765,53 @@ export default function Tasks() {
                 })}
               </TableBody>
             </Table>
+            <div className="flex flex-col gap-2 border-t px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-xs text-muted-foreground tabular-nums">
+                {tf("Showing {from}-{to} of {total}", {
+                  from: tasks.length === 0 ? 0 : (currentPage - 1) * pageSize + 1,
+                  to: Math.min(currentPage * pageSize, tasks.length),
+                  total: tasks.length,
+                })}
+              </p>
+              <div className="flex items-center gap-2">
+                <Select
+                  value={String(pageSize)}
+                  onValueChange={(v) => v && setPageSize(Number(v))}
+                >
+                  <SelectTrigger size="sm" className="w-30" aria-label={tr("Rows per page")}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {[10, 20, 50, 100].map((size) => (
+                      <SelectItem key={size} value={String(size)}>
+                        {tf("{n} / page", { n: size })}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <Button
+                  size="icon-sm"
+                  variant="outline"
+                  disabled={currentPage <= 1}
+                  onClick={() => setPage(currentPage - 1)}
+                  title={tr("Previous")}
+                >
+                  <ChevronLeft />
+                </Button>
+                <span className="min-w-20 text-center text-xs text-muted-foreground tabular-nums">
+                  {tf("Page {current} of {total}", { current: currentPage, total: pageCount })}
+                </span>
+                <Button
+                  size="icon-sm"
+                  variant="outline"
+                  disabled={currentPage >= pageCount}
+                  onClick={() => setPage(currentPage + 1)}
+                  title={tr("Next")}
+                >
+                  <ChevronRight />
+                </Button>
+              </div>
+            </div>
           </CardContent>
         </Card>
       )}

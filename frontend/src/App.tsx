@@ -18,6 +18,7 @@ import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { AuthDialog } from "@/components/AuthDialog";
 import { SettingsDialog } from "@/components/SettingsDialog";
 import { MaintenanceBanner } from "@/components/MaintenanceBanner";
+import { getHealth, type HealthStatus } from "@/api";
 import {
   Sidebar,
   SidebarContent,
@@ -65,7 +66,13 @@ function DocumentTitle() {
 }
 
 /** dashboard-01 模板风格:inset Sidebar + SidebarInset。 */
-function AppSidebar({ onOpenSettings }: { onOpenSettings: () => void }) {
+function AppSidebar({
+  onOpenSettings,
+  health,
+}: {
+  onOpenSettings: () => void;
+  health: HealthStatus | null;
+}) {
   const { pathname } = useLocation();
   const { setOpenMobile } = useSidebar();
   const lang = useLang();
@@ -129,6 +136,12 @@ function AppSidebar({ onOpenSettings }: { onOpenSettings: () => void }) {
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
+        <div className="flex items-center justify-between gap-2 px-2 pt-1 text-[11px] text-muted-foreground tabular-nums group-data-[collapsible=icon]:hidden">
+          <span className="truncate">i-rs-schedule</span>
+          <span className="shrink-0 rounded bg-sidebar-accent px-1.5 py-0.5">
+            v{health?.version ?? "0.0.0"}
+          </span>
+        </div>
       </SidebarFooter>
       <SidebarRail />
     </Sidebar>
@@ -165,6 +178,19 @@ function SiteHeader({ onOpenSettings }: { onOpenSettings: () => void }) {
 
 function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [health, setHealth] = useState<HealthStatus | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    getHealth()
+      .then((h) => {
+        if (alive) setHealth(h);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   return (
     <TooltipProvider>
@@ -182,7 +208,7 @@ function App() {
             } as CSSProperties
           }
         >
-          <AppSidebar onOpenSettings={() => setSettingsOpen(true)} />
+          <AppSidebar onOpenSettings={() => setSettingsOpen(true)} health={health} />
           <SidebarInset>
             <SiteHeader onOpenSettings={() => setSettingsOpen(true)} />
             <MaintenanceBanner />

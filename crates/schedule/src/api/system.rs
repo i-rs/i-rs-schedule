@@ -157,6 +157,7 @@ pub(super) fn register(
             async move {
                 ok(serde_json::json!({
                     "status": "ok",
+                    "version": env!("CARGO_PKG_VERSION"),
                     "maintenance": maintenance.enabled(),
                     "last_backup": backup.get(),
                 }))
@@ -222,10 +223,7 @@ pub(super) fn register(
                 .timezone
                 .parse::<chrono_tz::Tz>()
                 .map_err(|e| err_msg(400, format!("invalid timezone: {e}")))?;
-            let schedule: cron::Schedule = body
-                .expr
-                .parse()
-                .map_err(|e| err_msg(400, format!("invalid cron expr: {e}")))?;
+            let schedule = crate::schedule::parse_cron(&body.expr).map_err(|e| err_msg(400, e))?;
             let times: Vec<String> = schedule
                 .upcoming(tz)
                 .take(5)

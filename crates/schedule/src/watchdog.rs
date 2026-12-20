@@ -18,7 +18,7 @@ pub fn last_due_utc(task: &Task) -> Option<chrono::DateTime<chrono::Utc>> {
     let ScheduleConfig::Cron { expr } = &task.schedule else {
         return None;
     };
-    let schedule = expr.parse::<cron::Schedule>().ok()?;
+    let schedule = crate::schedule::parse_cron(expr).ok()?;
     let tz = crate::schedule::parse_timezone(&task.timezone);
     let now = chrono::Utc::now();
     let horizon = now - chrono::Duration::hours(48);

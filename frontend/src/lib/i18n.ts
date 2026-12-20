@@ -235,6 +235,21 @@ const zh: Record<string, string> = {
   "Update task configuration.": "更新任务配置。",
   "Configure a new scheduled task.": "配置一个新的定时任务。",
   "Push on failure and again on recovery.": "任务失败时推送,失败后恢复会再推一条。",
+  // 分页
+  Previous: "上一页",
+  Next: "下一页",
+  "Rows per page": "每页条数",
+  "Page {current} of {total}": "第 {current} / {total} 页",
+  "Showing {from}-{to} of {total}": "显示 {from}-{to},共 {total} 条",
+  "{n} / page": "{n} 条/页",
+  // 系统信息
+  System: "系统",
+  "Runtime version and service status": "运行版本与服务状态",
+  Version: "版本",
+  Maintenance: "维护模式",
+  On: "开启",
+  Off: "关闭",
+  "Last backup": "最近备份",
   // 设置
   "API tokens, variables, sessions, and audit trail.": "API Token、变量、会话与审计日志。",
   "Actions will appear here as you use the app.": "使用过程中产生的操作会显示在这里。",

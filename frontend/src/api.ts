@@ -84,6 +84,18 @@ export async function deleteVar(key: string): Promise<void> {
   await request(`/api/vars/${encodeURIComponent(key)}`, { method: "DELETE" });
 }
 
+export interface HealthStatus {
+  status: string;
+  version: string;
+  maintenance: boolean;
+  last_backup: string | null;
+}
+
+/** 健康检查(/healthz 免认证):版本、维护模式、最近备份。 */
+export async function getHealth(): Promise<HealthStatus> {
+  return request<HealthStatus>("/healthz");
+}
+
 /** 维护模式:暂停期间 cron 不派发、once 到期记 skipped。 */
 export async function getMaintenance(): Promise<{ enabled: boolean }> {
   return request("/api/maintenance");
