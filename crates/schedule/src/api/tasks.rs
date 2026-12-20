@@ -174,6 +174,19 @@ async fn check_trigger_chain(db: &Db, source_id: &str, target_id: &str) -> Resul
     Err(err_msg(400, "trigger chain too long (max 20)"))
 }
 
+/// 后台执行 webhook 触发的任务(由 listener 追踪,优雅关闭时等待完成)。
+async fn run_webhook_execution(
+    executor: Arc<Executor>,
+    db: Arc<Db>,
+    task: Task,
+    body: String,
+    query: HashMap<String, String>,
+) {
+    let _ = executor
+        .execute_and_record_event(&db, &task, crate::executor::EventContext { body, query })
+        .await;
+}
+
 /// 注册任务 CRUD、批量操作、手动运行、Webhook、导出导入与统计路由。
 pub(super) fn register(
     router: &mut Router,
@@ -511,7 +524,7 @@ pub(super) fn register(
     // Webhook 触发端点:secret 即凭据(Auth 豁免),命中即后台执行。
     {
         let db_hook = db.clone();
-        router.post("/api/hooks/:task_id/:secret", move |req: Request| {
+        router.post("/api/hooks/:task_id/:secret", move |mut req: Request| {
             let db = db_hook.clone();
             let exec = ex_hook.clone();
             async move {
@@ -551,7 +564,7 @@ pub(super) fn register(
                     })
                     .unwrap_or_default();
                 let bytes = req
-                    .inner
+                    .inner()
                     .collect()
                     .await
                     .map_err(|e| err_msg(400, format!("read body failed: {e}")))?
@@ -561,15 +574,14 @@ pub(super) fn register(
                     .audit("task.hook", &format!("webhook triggered task {task_id}"))
                     .await;
                 let db2 = db.clone();
-                tokio::spawn(async move {
-                    let _ = exec
-                        .execute_and_record_event(
-                            &db2,
-                            &task,
-                            crate::executor::EventContext { body, query },
-                        )
-                        .await;
-                });
+                let job = run_webhook_execution(exec, db2, task, body, query);
+                if req.shutdown().is_some() {
+                    req.spawn_tracked(job)
+                        .map_err(|_| err_msg(503, "server is shutting down"))?;
+                } else {
+                    // 手工/内存测试没有 listener 生命周期,退化为普通后台任务。
+                    tokio::spawn(job);
+                }
                 ok(serde_json::json!({ "triggered": true }))
             }
         });

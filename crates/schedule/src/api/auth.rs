@@ -72,14 +72,7 @@ impl Middleware for Auth {
             // 开放模式:未配置任何认证
             return next.run(req).await;
         }
-        let bearer = req
-            .inner
-            .headers()
-            .get("authorization")
-            .and_then(|v| v.to_str().ok())
-            .and_then(|v| v.strip_prefix("Bearer "))
-            .map(|v| v.to_string());
-        if let Some(token) = bearer {
+        if let Some(token) = req.bearer_token().map(str::to_string) {
             if self.static_token.as_deref() == Some(token.as_str()) {
                 return next.run(req).await;
             }

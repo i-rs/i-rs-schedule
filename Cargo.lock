@@ -216,7 +216,6 @@ dependencies = [
  "iana-time-zone",
  "js-sys",
  "num-traits",
- "serde",
  "wasm-bindgen",
  "windows-link 0.2.1",
 ]
@@ -374,18 +373,20 @@ name = "deranged"
 version = "0.5.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9e9de72ce2ad1f90dc62fa25f0f430ef85eb4b0d8fa0be4f30373bc40a21d28e"
+dependencies = [
+ "serde_core",
+]
 
 [[package]]
 name = "desirable"
-version = "3.11.0"
+version = "4.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e0fcfe3b60edfeeea88e5ddce81fdf73e5e57be72332d1470205d2f9c3444582"
+checksum = "2c55dcd4b59a4c59d8115cf519e2c7e5c9d8d5114740e0088e29b872bfb64ade"
 dependencies = [
  "anyhow",
  "async-trait",
  "base64",
  "bytes",
- "chrono",
  "cookie",
  "futures-core",
  "hmac",

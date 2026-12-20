@@ -222,6 +222,17 @@ mod tests {
         assert_eq!(v["code"], 0);
         assert_eq!(v["data"].as_array().unwrap().len(), 1);
 
+        // Scheme matching is case-insensitive via Request::bearer_token().
+        let res = client
+            .request_with(
+                "GET",
+                "/api/tasks",
+                &[("authorization", "bearer secret")],
+                None,
+            )
+            .await;
+        assert_eq!(res.status(), 200);
+
         let res = client.request_with("GET", "/api/nope", &auth, None).await;
         assert_eq!(res.status(), 404);
         let v: Value = res.json();
