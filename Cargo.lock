@@ -379,9 +379,9 @@ dependencies = [
 
 [[package]]
 name = "desirable"
-version = "4.4.0"
+version = "5.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2c55dcd4b59a4c59d8115cf519e2c7e5c9d8d5114740e0088e29b872bfb64ade"
+checksum = "a17dfe87edd5b6ace6ca31e5b54be069b2a2c766c8e03ce6705615d5613f4389"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -397,7 +397,6 @@ dependencies = [
  "hyper-util",
  "ipnet",
  "rand 0.10.5",
- "route-recognizer",
  "serde",
  "serde_json",
  "serde_urlencoded",
@@ -1534,12 +1533,6 @@ dependencies = [
  "untrusted",
  "windows-sys 0.52.0",
 ]
-
-[[package]]
-name = "route-recognizer"
-version = "0.3.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "afab94fb28594581f62d981211a9a4d53cc8130bbcbbb89a0440d9b8e81a7746"
 
 [[package]]
 name = "rsqlite-vfs"

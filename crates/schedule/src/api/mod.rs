@@ -89,7 +89,7 @@ pub fn build_router(
     let cmd_tx = Arc::new(cmd_tx);
     let mut router = Router::new();
 
-    // desirable 3.9 的 Router::with 作用于全部路由(含 fallback),与注册顺序无关。
+    // desirable 3.9+ 的 Router::with 作用于全部路由(含 fallback),与注册顺序无关。
     if auth.static_token.is_some() || auth.has_admin {
         router.with(auth::Auth::new(&auth, db.clone()));
     }
@@ -177,6 +177,16 @@ mod tests {
             Maintenance::new(false),
             BackupState::default(),
             Some(dist),
+        );
+        let conflicts: Vec<String> = router
+            .route_conflicts()
+            .iter()
+            .map(|c| c.to_string())
+            .collect();
+        assert!(
+            conflicts.is_empty(),
+            "route conflicts: {}",
+            conflicts.join("; ")
         );
         (TestClient::new(router), dir)
     }
