@@ -1,11 +1,11 @@
 [package]
 name = "i-rs-schedule"
-version = "0.11.0"
+version = "0.12.0"
 edition = "2024"
 
 [dependencies]
 anyhow.workspace = true
-desirable = "5.2"
+desirable = "6.6"
 http-body-util = "0.1"
 tokio.workspace = true
 tokio-util = { version = "0.7", features = ["time"] }

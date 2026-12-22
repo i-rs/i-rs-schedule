@@ -126,11 +126,15 @@ Dockerfile + docker-compose → `/metrics`(Prometheus)+ `/healthz` → `config.t
 | 会话管理 | 设置页列出/吊销登录会话(以哈希为标识) |
 | 指标补全 | /metrics 增加耗时直方图、skipped 计数、维护状态 gauge |
 
-## v0.12.0 「触达」(可选启动)
+## v0.12.0 「焕新」— 全栈整备(已交付)
+
+全栈 Docker 镜像与部署脚本、Web UI 按 shadcn dashboard-01 重构、Vite Plus 工具链、执行记录游标分页与删除、任务列表分页、`/readyz` 与版本信息、标准 cron 星期语义、desirable 6.6。
+
+## v0.13.0 「触达」(可选启动)
 
 SMTP 邮件通知(告警中心最通用渠道)→ 日历视图(未来排程时间线)→ 执行输出全文检索 → OpenAPI 规范
 
-## v0.13.0+ 「远期」— 按真实需求启动
+## v0.14.0+ 「远期」— 按真实需求启动
 
 - Postgres 可选后端(db 层抽象;仅当出现多实例需求)
 - 多实例 leader 选举(依赖 Postgres)

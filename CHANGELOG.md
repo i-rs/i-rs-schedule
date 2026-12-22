@@ -1,5 +1,32 @@
 # Changelog
 
+## v0.12.0 「焕新」(2026-12-23)
+
+一次面向长期运行的全栈整备:部署闭环、界面重做、执行记录可翻可删、工具链升级到 Vite Plus 与 desirable 6.6。
+
+### 新增
+
+- **全栈 Docker 与部署脚本**:镜像同时打包服务端、Web UI 与 CLI,支持多架构、镜像仓库与 rsproxy 加速、BuildKit 缓存、非 root 运行与数据卷权限修复;新增 `SCHEDULE_HOST`/`STATIC_DIR` 配置;提供 `config.example.toml`、`.env.example` 及 `scripts/build.sh|run.sh|push.sh`
+- **Web UI 重构**:采用 shadcn `dashboard-01` 布局与 Base UI 组件(表格/复选框/开关/下拉菜单/字段/空态/告警/滚动区/Toast/Sonner 等),响应式侧栏、统一主题与任务创建/编辑抽屉分组表单;任务列表分页与每页条数切换;顶栏展示服务版本与健康状态
+- **执行记录游标分页**:`GET /api/executions` 支持 `task_id`/`status`/`limit`/`cursor`,按 `started_at DESC, id DESC` keyset 分页并返回 `{items, next_cursor, has_more}`;新增复合索引;前端 `useExecutionFeed` 与 CLI `exec list --status/--cursor`
+- **执行记录删除**:单条 `DELETE /api/executions/:id` 与批量 `POST /api/executions/batch`(跳过 running 并记录审计);前端支持勾选与批量删除
+- **就绪探针与版本信息**:新增 `/readyz`(优雅停机开始即 503);`/healthz` 返回 `version`;CLI 补齐 `task batch`、`stats daily`、`health`、`metrics`、`hook status` 等能力
+- **标准 cron 星期语义**:星期字段按 0/7=周日、1=周一…6=周六 解析(兼容名称、范围与步长),预览与实际调度一致
+
+### 变更
+
+- **desirable 3.7 → 6.6**:接入 `ServeDir` SPA 回退与缓存策略、优雅停机与长轮询取消、`Health::ready`、`bearer_token`、`spawn_tracked`、路由冲突诊断;集成测试迁移到 `desirable::test::TestClient`
+- **API 变更**:`/api/executions` 响应从数组改为 `{items, next_cursor, has_more}` 分页对象,旧客户端需按 `data.items` 读取;前端与 CLI 已同步适配
+- 后端启动流程与 API 按领域拆分(`app.rs` + `api/{auth,tasks,executions,system}.rs`);CLI 拆分为 `args/client/commands` 并修正更新字段合并与 flag 优先级
+- 前端工具链迁移到 **Vite Plus**(`vp dev/build/lint/preview`、Oxfmt、pnpm 11.17 catalog/overrides、CI 更新);升级 React 19.3、TypeScript 7、Vite 8.4、Recharts 3.11
+- Rust 依赖升级并集中共享依赖到 `[workspace.dependencies]`;`rusqlite` 保持 0.43 以匹配 `r2d2_sqlite` 0.38
+
+### 修复
+
+- 修复 desirable 中间件语义变化后认证中间件的作用范围问题,认证稳定覆盖全部 API
+- 优雅停机时取消实时输出/事件长轮询,避免 drain 阶段连接错误日志
+- 修复 Base UI `DropdownMenuGroup` 上下文缺失、设置对话框标签页同时渲染、侧栏缝隙与任务表单布局问题
+
 ## v0.11.0 「加固」(2026-10-31)
 
 第四期开工:整体架构审计后,把"可信"补到最后一环——全是攻击面与故障面。

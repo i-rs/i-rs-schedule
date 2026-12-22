@@ -379,15 +379,16 @@ dependencies = [
 
 [[package]]
 name = "desirable"
-version = "5.2.0"
+version = "6.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a17dfe87edd5b6ace6ca31e5b54be069b2a2c766c8e03ce6705615d5613f4389"
+checksum = "aa5346d375caabefff6b0f6b763bf64fe0ff69917d52778290a08324d577fe8d"
 dependencies = [
  "anyhow",
  "async-trait",
  "base64",
  "bytes",
  "cookie",
+ "foldhash",
  "futures-core",
  "hmac",
  "http-body",
@@ -764,7 +765,7 @@ dependencies = [
 
 [[package]]
 name = "i-rs-schedule"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "argon2",
@@ -794,7 +795,7 @@ dependencies = [
 
 [[package]]
 name = "i-rs-schedule-cli"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "clap",
