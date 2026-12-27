@@ -113,7 +113,7 @@ pub(super) fn register(router: &mut Router, db: Arc<Db>, auth: AuthSettings) {
                     password: String,
                 }
                 let body: LoginBody = req
-                    .body()
+                    .json()
                     .await
                     .map_err(|e| err_msg(400, format!("invalid body: {e}")))?;
                 if guard.blocked(&body.username) {
@@ -169,7 +169,7 @@ pub(super) fn register(router: &mut Router, db: Arc<Db>, auth: AuthSettings) {
                     name: String,
                 }
                 let body: NewToken = req
-                    .body()
+                    .json()
                     .await
                     .map_err(|e| err_msg(400, format!("invalid body: {e}")))?;
                 let (id, name, token) = db

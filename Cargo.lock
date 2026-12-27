@@ -379,9 +379,9 @@ dependencies = [
 
 [[package]]
 name = "desirable"
-version = "6.6.0"
+version = "7.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "aa5346d375caabefff6b0f6b763bf64fe0ff69917d52778290a08324d577fe8d"
+checksum = "b22f4ff69d43d1fe8c0c73d1462308eac5860f9333af4ed46ad1923f38a462d3"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -776,7 +776,6 @@ dependencies = [
  "desirable",
  "futures-util",
  "hmac",
- "http-body-util",
  "r2d2",
  "r2d2_sqlite",
  "rand 0.10.5",

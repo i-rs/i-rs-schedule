@@ -5,8 +5,7 @@ edition = "2024"
 
 [dependencies]
 anyhow.workspace = true
-desirable = "6.6"
-http-body-util = "0.1"
+desirable = "7.2"
 tokio.workspace = true
 tokio-util = { version = "0.7", features = ["time"] }
 rusqlite = { version = "0.43", features = ["bundled"] }

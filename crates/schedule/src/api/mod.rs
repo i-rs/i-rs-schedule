@@ -9,6 +9,7 @@ use crate::backup::BackupState;
 use crate::db::Db;
 use crate::executor::Executor;
 use crate::scheduler::{ControlCmd, Maintenance};
+use desirable::http::StatusCode;
 use desirable::{Endpoint, Request, Response, Result as DesirableResult, Router, ServeDir};
 use serde::Serialize;
 use std::path::PathBuf;
@@ -31,7 +32,7 @@ fn ok<T: Serialize>(data: T) -> Result<Response, Response> {
         message: "ok".into(),
         data: serde_json::to_value(&data).unwrap_or(serde_json::Value::Null),
     };
-    Ok(Response::json(body))
+    Ok(Response::json_ok(body))
 }
 
 fn err_msg(status: u16, msg: impl Into<String>) -> Response {
@@ -40,7 +41,8 @@ fn err_msg(status: u16, msg: impl Into<String>) -> Response {
         message: msg.into(),
         data: serde_json::Value::Null,
     };
-    Response::with_status(status, serde_json::to_string(&body).unwrap()).unwrap()
+    let status = StatusCode::from_u16(status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
+    Response::json(status, body)
 }
 
 /// 前端静态产物兜底:命中文件直接返回,否则回退 index.html(SPA 路由)。
@@ -55,7 +57,7 @@ impl SpaFallback {
             .cache_control("no-cache")
             .cache_control_for("index.html", "no-cache, no-store, must-revalidate")
             .immutable_assets()
-            .spa_fallback("index.html");
+            .fallback("index.html");
         Self { serve }
     }
 }

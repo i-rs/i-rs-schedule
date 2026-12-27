@@ -42,7 +42,7 @@ pub(super) fn register(
                     enabled: bool,
                 }
                 let body: MaintenanceBody = req
-                    .body()
+                    .json()
                     .await
                     .map_err(|e| err_msg(400, format!("invalid body: {e}")))?;
                 maintenance.set(body.enabled);
@@ -107,7 +107,7 @@ pub(super) fn register(
                 is_secret: bool,
             }
             let body: VarBody = req
-                .body()
+                .json()
                 .await
                 .map_err(|e| err_msg(400, format!("invalid body: {e}")))?;
             let key = body.key.trim().to_string();
@@ -201,8 +201,7 @@ pub(super) fn register(
                     metrics.skipped(),
                     if maintenance.enabled() { 1 } else { 0 },
                 );
-                // body 为纯文本 String,with_status 实际不会失败(与 err_msg 的 unwrap 同理)。
-                let resp: Response = Response::with_status(200, body).unwrap();
+                let resp: Response = Response::text(desirable::http::StatusCode::OK, body);
                 Ok::<Response, Response>(resp)
             }
         });
@@ -216,7 +215,7 @@ pub(super) fn register(
                 timezone: String,
             }
             let body: CronPreview = req
-                .body()
+                .json()
                 .await
                 .map_err(|e| err_msg(400, format!("invalid body: {e}")))?;
             let tz = body

@@ -120,7 +120,7 @@ pub(super) fn register(router: &mut Router, db: Arc<Db>, executor: Arc<Executor>
                 ids: Vec<String>,
             }
             let body: BatchBody = req
-                .body()
+                .json()
                 .await
                 .map_err(|e| err_msg(400, format!("invalid body: {e}")))?;
             let changed = db

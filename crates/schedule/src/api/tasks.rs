@@ -3,7 +3,6 @@ use crate::db::{Db, ScheduleConfig, Task, TaskType};
 use crate::executor::Executor;
 use crate::scheduler::ControlCmd;
 use desirable::{Request, Response, Router};
-use http_body_util::BodyExt;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -210,7 +209,7 @@ pub(super) fn register(
         let ev = ev_post.clone();
         async move {
             let body: CreateTaskRequest = req
-                .body()
+                .json()
                 .await
                 .map_err(|e| err_msg(400, format!("invalid body: {e}")))?;
             let task = build_task(body).map_err(|e| err_msg(400, e))?;
@@ -270,7 +269,7 @@ pub(super) fn register(
         async move {
             let id: String = req.param("id").map_err(|_| err_msg(400, "missing id"))?;
             let body: CreateTaskRequest = req
-                .body()
+                .json()
                 .await
                 .map_err(|e| err_msg(400, format!("invalid body: {e}")))?;
             let mut task = build_task_with_hint(body, id.clone()).map_err(|e| err_msg(400, e))?;
@@ -331,7 +330,7 @@ pub(super) fn register(
                 action: String,
             }
             let body: BatchBody = req
-                .body()
+                .json()
                 .await
                 .map_err(|e| err_msg(400, format!("invalid body: {e}")))?;
             if !matches!(body.action.as_str(), "enable" | "disable" | "delete") {
@@ -361,7 +360,7 @@ pub(super) fn register(
                             .await
                             .map_err(|e| err_msg(500, format!("db error: {e}")))?;
                         if ok {
-                            let _ = tx.send(ControlCmd::Remove(id.clone()));
+                            let _ = tx.send(ControlCmd::Remove(id.to_string()));
                             let _ = db
                                 .audit("task.disable", &format!("batch disabled task {id}"))
                                 .await;
@@ -374,7 +373,7 @@ pub(super) fn register(
                             .await
                             .map_err(|e| err_msg(500, format!("db error: {e}")))?;
                         if ok {
-                            let _ = tx.send(ControlCmd::Remove(id.clone()));
+                            let _ = tx.send(ControlCmd::Remove(id.to_string()));
                             let _ = db
                                 .audit("task.delete", &format!("batch deleted task {id}"))
                                 .await;
@@ -551,7 +550,6 @@ pub(super) fn register(
                 }
                 // 先取 query,再消费 body
                 let query: HashMap<String, String> = req
-                    .inner
                     .uri()
                     .query()
                     .map(|q| {
@@ -564,11 +562,9 @@ pub(super) fn register(
                     })
                     .unwrap_or_default();
                 let bytes = req
-                    .inner()
-                    .collect()
+                    .bytes()
                     .await
-                    .map_err(|e| err_msg(400, format!("read body failed: {e}")))?
-                    .to_bytes();
+                    .map_err(|e| err_msg(400, format!("read body failed: {e}")))?;
                 let body = String::from_utf8_lossy(&bytes).to_string();
                 let _ = db
                     .audit("task.hook", &format!("webhook triggered task {task_id}"))
@@ -679,7 +675,7 @@ pub(super) fn register(
                     tasks: Vec<Task>,
                 }
                 let body: ImportBody = req
-                    .body()
+                    .json()
                     .await
                     .map_err(|e| err_msg(400, format!("invalid body: {e}")))?;
                 let mut imported = 0u64;
