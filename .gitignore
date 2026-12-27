@@ -1,9 +1,46 @@
-/target
-/data
-/.zcode
-/logs
+# Rust build artifacts
+/target/
+**/*.rs.bk
+
+# Frontend build output and caches
+dist/
+node_modules/
+.vite/
+.pnpm-store/
+coverage/
+*.tsbuildinfo
+
+# Runtime data, logs, and backups
+/data/
+/logs/
+/backups/
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+*.log
+*.pid
+
+# Local configuration and secrets
 /config.toml
+/config.*.toml
+!/config.example.toml
 .env
 .env.*
 !.env.example
+
+# OS and editor files
 .DS_Store
+._*
+Thumbs.db
+Desktop.ini
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+*.iml
+
+# Local tooling
+/.zcode/
