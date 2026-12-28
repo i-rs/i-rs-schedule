@@ -152,6 +152,12 @@ pub enum ExecCmd {
     List(ExecListArgs),
     /// Show an execution record
     Show(IdArgs),
+    /// Delete an execution record (running executions cannot be deleted)
+    #[command(alias = "rm")]
+    Delete(IdArgs),
+    /// Delete multiple execution records (running executions are skipped)
+    #[command(alias = "batch-rm", alias = "batch")]
+    BatchDelete(ExecBatchArgs),
 }
 
 #[derive(Args, Debug)]
@@ -407,6 +413,12 @@ pub struct ExecListArgs {
     /// Opaque cursor from a previous page's next_cursor
     #[arg(long)]
     pub cursor: Option<String>,
+}
+
+#[derive(Args, Debug)]
+pub struct ExecBatchArgs {
+    #[arg(long, required = true, value_delimiter = ',')]
+    pub ids: Vec<String>,
 }
 
 #[derive(Subcommand, Debug)]

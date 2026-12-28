@@ -23,7 +23,13 @@ pub fn parse_cron(expr: &str) -> Result<cron::Schedule, String> {
     if fields.len() != 6 && fields.len() != 7 {
         return parse_raw();
     }
-    let dow = normalize_dow(fields[5]).map_err(|e| format!("invalid cron expr {expr:?}: {e}"))?;
+    // 无数字且无 `?` 的星期字段(*、名称、名称范围)与 cron crate 语义一致,
+    // 直接解析避免分配与二次解析。
+    let raw_dow = fields[5];
+    if !raw_dow.bytes().any(|b| b.is_ascii_digit() || b == b'?') {
+        return parse_raw();
+    }
+    let dow = normalize_dow(raw_dow).map_err(|e| format!("invalid cron expr {expr:?}: {e}"))?;
     let mut normalized: Vec<String> = fields.iter().map(|s| s.to_string()).collect();
     normalized[5] = dow;
     normalized

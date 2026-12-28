@@ -1,5 +1,6 @@
 import { Component, type ReactNode } from "react";
 import { AlertTriangle, RotateCw } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { t } from "@/lib/i18n";
 
 interface Props {
@@ -35,12 +36,9 @@ export class ErrorBoundary extends Component<Props, State> {
               {this.state.error.message}
             </p>
           </div>
-          <button
-            onClick={() => this.setState({ error: null })}
-            className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm transition-colors hover:bg-muted cursor-pointer"
-          >
-            <RotateCw className="h-3.5 w-3.5" /> {t("Try again")}
-          </button>
+          <Button variant="outline" size="sm" onClick={() => this.setState({ error: null })}>
+            <RotateCw /> {t("Try again")}
+          </Button>
         </div>
       );
     }

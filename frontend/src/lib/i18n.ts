@@ -262,6 +262,28 @@ const zh: Record<string, string> = {
   // 设置
   "API tokens, variables, sessions, and audit trail.": "API Token、变量、会话与审计日志。",
   "Actions will appear here as you use the app.": "使用过程中产生的操作会显示在这里。",
+  // sidebar-07 导航
+  Workspace: "工作区",
+  "Quick views": "快捷视图",
+  "Running now": "正在运行",
+  "Failed runs": "失败记录",
+  "Skipped runs": "跳过记录",
+  "All executions": "全部执行记录",
+  Open: "打开",
+  "Copy link": "复制链接",
+  "Link copied": "链接已复制",
+  More: "更多",
+  Language: "语言",
+  "Light mode": "浅色模式",
+  "Dark mode": "深色模式",
+  "Sign out": "退出登录",
+  "Signed out": "已退出登录",
+  Administrator: "管理员",
+  "Delete Tasks": "删除任务",
+  "Delete task {name}? Its execution history will be removed as well. This cannot be undone.":
+    "删除任务 {name}?其执行历史也会一并删除,此操作不可撤销。",
+  "Delete {n} selected tasks? Their execution history will be removed as well. This cannot be undone.":
+    "删除选中的 {n} 个任务?其执行历史也会一并删除,此操作不可撤销。",
 };
 
 /** 状态名:英文首字母大写,中文按词典翻译(success → Success / 成功)。 */

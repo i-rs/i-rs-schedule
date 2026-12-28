@@ -93,6 +93,8 @@ i-rs-cli task run --id <uuid>
 i-rs-cli task batch --action disable --ids <id1,id2>
 i-rs-cli task rm --id <uuid>
 i-rs-cli exec list --limit 20 [--status success] [--cursor <next_cursor>]
+i-rs-cli exec delete --id <exec_id>
+i-rs-cli exec batch-delete --ids <exec_id1,exec_id2>
 i-rs-cli stats daily
 i-rs-cli health
 ```

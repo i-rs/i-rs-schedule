@@ -10,6 +10,10 @@ const GRACE_SECS: i64 = 300;
 /// 每个任务已告警的期望时间(ISO),防止每个扫描周期重复告警。
 type Suppress = Arc<Mutex<HashMap<String, String>>>;
 
+/// 回看窗口(秒):由近到远探测,命中最小的包含触发点的窗口即停止。
+/// 高频 cron 只看最近几秒,避免 48h 全量扫描;稀疏 cron 最多看 48h。
+const LOOKBACK_WINDOWS_SECS: [i64; 4] = [5, 300, 3600, 48 * 3600];
+
 /// 时区下 now 之前最近的一次 cron 触发点(UTC);disabled / once / 48h 内无触发点返回 None。
 pub fn last_due_utc(task: &Task) -> Option<chrono::DateTime<chrono::Utc>> {
     if !task.enabled {
@@ -21,16 +25,21 @@ pub fn last_due_utc(task: &Task) -> Option<chrono::DateTime<chrono::Utc>> {
     let schedule = crate::schedule::parse_cron(expr).ok()?;
     let tz = crate::schedule::parse_timezone(&task.timezone);
     let now = chrono::Utc::now();
-    let horizon = now - chrono::Duration::hours(48);
-    let mut last = None;
-    for t in schedule.after(&horizon.with_timezone(&tz)).take(10_000) {
-        let t_utc = t.with_timezone(&chrono::Utc);
-        if t_utc > now {
-            break;
+    for window_secs in LOOKBACK_WINDOWS_SECS {
+        let start = now - chrono::Duration::seconds(window_secs);
+        let mut last = None;
+        for t in schedule.after(&start.with_timezone(&tz)) {
+            let t_utc = t.with_timezone(&chrono::Utc);
+            if t_utc > now {
+                break;
+            }
+            last = Some(t_utc);
         }
-        last = Some(t_utc);
+        if last.is_some() {
+            return last;
+        }
     }
-    last
+    None
 }
 
 /// 共享判定:任务是否存在"已到期但此后无执行"的期望时间。
@@ -148,5 +157,14 @@ mod tests {
             ScheduleConfig::Once { delay_secs: 60 },
         );
         assert!(last_due_utc(&once).is_none());
+    }
+
+    #[test]
+    fn last_due_handles_high_frequency_cron() {
+        // 每秒触发:旧的 48h 全量扫描会被 take(10_000) 截断在 ~2.7h 前。
+        let t = cron_task("* * * * * *", "UTC");
+        let due = last_due_utc(&t).unwrap();
+        let now = chrono::Utc::now();
+        assert!(now - due < chrono::Duration::seconds(2));
     }
 }

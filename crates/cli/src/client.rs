@@ -1,5 +1,5 @@
 use anyhow::{Context, Result, bail};
-use reqwest::header::{AUTHORIZATION, HeaderMap, HeaderValue};
+use reqwest::header::{ACCEPT, AUTHORIZATION, HeaderMap, HeaderValue, USER_AGENT};
 use serde::Serialize;
 use serde_json::Value;
 use std::time::Duration;
@@ -12,7 +12,16 @@ pub struct ApiClient {
 
 impl ApiClient {
     pub fn new(base: &str, token: Option<&str>) -> Result<Self> {
+        let base = base.trim().trim_end_matches('/');
+        if base.is_empty() {
+            bail!("server URL is empty");
+        }
         let mut headers = HeaderMap::new();
+        headers.insert(ACCEPT, HeaderValue::from_static("application/json"));
+        headers.insert(
+            USER_AGENT,
+            HeaderValue::from_static(concat!("i-rs-schedule-cli/", env!("CARGO_PKG_VERSION"))),
+        );
         if let Some(token) = token.map(str::trim).filter(|t| !t.is_empty()) {
             let value = HeaderValue::from_str(&format!("Bearer {token}"))
                 .context("invalid token characters")?;
@@ -23,7 +32,7 @@ impl ApiClient {
             .default_headers(headers)
             .build()?;
         Ok(Self {
-            base: base.trim_end_matches('/').to_string(),
+            base: base.to_string(),
             client,
         })
     }
@@ -73,6 +82,12 @@ impl ApiClient {
                         .and_then(Value::as_str)
                         .unwrap_or("unknown error");
                     bail!("error ({code}): {msg}");
+                }
+                if !status.is_success() {
+                    bail!(
+                        "unexpected response (HTTP {status}) from {path}: {}",
+                        text.trim()
+                    );
                 }
                 Ok(val)
             }

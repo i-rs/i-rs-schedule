@@ -39,6 +39,7 @@ import {
 } from "@/components/ui/table";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Switch } from "@/components/ui/switch";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -204,6 +205,7 @@ export default function Tasks() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Task | null>(null);
+  const [batchDeleteOpen, setBatchDeleteOpen] = useState(false);
   const [detailTask, setDetailTask] = useState<Task | null>(null);
   const importFileRef = useRef<HTMLInputElement>(null);
   const [runningId, setRunningId] = useState<string | null>(null);
@@ -543,10 +545,7 @@ export default function Tasks() {
               size="sm"
               variant="destructive"
               disabled={batchBusy}
-              onClick={() => {
-                if (!window.confirm(tf("Delete {n} selected tasks?", { n: selected.size }))) return;
-                void runBatch("delete", "Deleted");
-              }}
+              onClick={() => setBatchDeleteOpen(true)}
             >
               <Trash2 /> {tr("Delete")}
             </Button>
@@ -601,7 +600,9 @@ export default function Tasks() {
                         setSelected(
                           checked
                             ? new Set([...selected, ...pageTasks.map((t) => t.id)])
-                            : new Set([...selected].filter((id) => !pageTasks.some((t) => t.id === id))),
+                            : new Set(
+                                [...selected].filter((id) => !pageTasks.some((t) => t.id === id)),
+                              ),
                         );
                       }}
                     />
@@ -774,10 +775,7 @@ export default function Tasks() {
                 })}
               </p>
               <div className="flex items-center gap-2">
-                <Select
-                  value={String(pageSize)}
-                  onValueChange={(v) => v && setPageSize(Number(v))}
-                >
+                <Select value={String(pageSize)} onValueChange={(v) => v && setPageSize(Number(v))}>
                   <SelectTrigger size="sm" className="w-30" aria-label={tr("Rows per page")}>
                     <SelectValue />
                   </SelectTrigger>
@@ -1011,37 +1009,49 @@ export default function Tasks() {
                         </Alert>
                       )}
 
-                      <details className="text-xs text-muted-foreground">
-                        <summary className="cursor-pointer hover:text-foreground">
+                      <Collapsible className="group/collapsible text-xs text-muted-foreground">
+                        <CollapsibleTrigger
+                          render={
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              className="h-auto gap-1 px-0 text-xs text-muted-foreground hover:text-foreground"
+                            />
+                          }
+                        >
+                          <ChevronRight className="size-3 transition-transform group-data-open/collapsible:rotate-90" />
                           {tr("Cron reference")}
-                        </summary>
-                        <div className="mt-2 overflow-x-auto rounded-lg border bg-muted/50 p-3">
-                          <p className="mb-2">
-                            {tr("Format")}:{" "}
-                            <code className="rounded bg-muted px-1">
-                              sec min hour dom month dow
-                            </code>
-                          </p>
-                          <Table>
-                            <TableHeader>
-                              <TableRow>
-                                <TableHead>{tr("Expression")}</TableHead>
-                                <TableHead>{tr("Meaning")}</TableHead>
-                              </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                              {cronReference.map(([expr, meaning]) => (
-                                <TableRow key={expr}>
-                                  <TableCell className="py-1.5 font-mono text-xs">
-                                    <code className="rounded bg-muted px-1">{expr}</code>
-                                  </TableCell>
-                                  <TableCell className="py-1.5 text-xs">{meaning}</TableCell>
+                        </CollapsibleTrigger>
+                        <CollapsibleContent>
+                          <div className="mt-2 overflow-x-auto rounded-lg border bg-muted/50 p-3">
+                            <p className="mb-2">
+                              {tr("Format")}:{" "}
+                              <code className="rounded bg-muted px-1">
+                                sec min hour dom month dow
+                              </code>
+                            </p>
+                            <Table>
+                              <TableHeader>
+                                <TableRow>
+                                  <TableHead>{tr("Expression")}</TableHead>
+                                  <TableHead>{tr("Meaning")}</TableHead>
                                 </TableRow>
-                              ))}
-                            </TableBody>
-                          </Table>
-                        </div>
-                      </details>
+                              </TableHeader>
+                              <TableBody>
+                                {cronReference.map(([expr, meaning]) => (
+                                  <TableRow key={expr}>
+                                    <TableCell className="py-1.5 font-mono text-xs">
+                                      <code className="rounded bg-muted px-1">{expr}</code>
+                                    </TableCell>
+                                    <TableCell className="py-1.5 text-xs">{meaning}</TableCell>
+                                  </TableRow>
+                                ))}
+                              </TableBody>
+                            </Table>
+                          </div>
+                        </CollapsibleContent>
+                      </Collapsible>
                     </>
                   ) : (
                     <Field>
@@ -1270,8 +1280,10 @@ export default function Tasks() {
           <DialogHeader>
             <DialogTitle>{tr("Delete Task")}</DialogTitle>
             <DialogDescription>
-              Delete <span className="font-medium text-foreground">{deleteTarget?.name}</span>? Its
-              execution history will be removed as well. This cannot be undone.
+              {tf(
+                "Delete task {name}? Its execution history will be removed as well. This cannot be undone.",
+                { name: deleteTarget?.name ?? "" },
+              )}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -1287,6 +1299,40 @@ export default function Tasks() {
                 setDeleteTarget(null);
               }}
             >
+              {tr("Delete")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={batchDeleteOpen} onOpenChange={setBatchDeleteOpen}>
+        <DialogContent className="sm:max-w-sm" showCloseButton={false}>
+          <DialogHeader>
+            <DialogTitle>{tr("Delete Tasks")}</DialogTitle>
+            <DialogDescription>
+              {tf(
+                "Delete {n} selected tasks? Their execution history will be removed as well. This cannot be undone.",
+                { n: selected.size },
+              )}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setBatchDeleteOpen(false)}
+              disabled={batchBusy}
+            >
+              {tr("Cancel")}
+            </Button>
+            <Button
+              variant="destructive"
+              disabled={batchBusy}
+              onClick={() => {
+                setBatchDeleteOpen(false);
+                void runBatch("delete", "Deleted");
+              }}
+            >
+              {batchBusy && <Loader2 className="animate-spin" />}
               {tr("Delete")}
             </Button>
           </DialogFooter>

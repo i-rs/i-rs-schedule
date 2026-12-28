@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -37,13 +38,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
-import {
-  listTasks,
-  deleteExecution,
-  deleteExecutions,
-  type TaskExecution,
-  type Task,
-} from "@/api";
+import { listTasks, deleteExecution, deleteExecutions, type TaskExecution, type Task } from "@/api";
 import { toast } from "@/hooks/useToast";
 import { useApi } from "@/hooks/useApi";
 import { useExecutionFeed } from "@/hooks/useExecutionFeed";
@@ -64,6 +59,8 @@ import {
   Loader2,
   Trash2,
 } from "lucide-react";
+
+const EXECUTION_STATUSES = ["success", "failure", "running", "interrupted", "skipped"];
 
 const statusIcons: Record<string, typeof CheckCircle2> = {
   success: CheckCircle2,
@@ -87,12 +84,24 @@ function fmtTime(iso: string) {
 export default function Executions() {
   const lang = useLang();
   void lang;
+  const [searchParams, setSearchParams] = useSearchParams();
+  const rawStatus = searchParams.get("status") ?? "all";
+  const statusFilter = EXECUTION_STATUSES.includes(rawStatus) ? rawStatus : "all";
+  const setStatusFilter = (value: string) => {
+    const next = new URLSearchParams(searchParams);
+    if (value === "all") next.delete("status");
+    else next.set("status", value);
+    setSearchParams(next, { replace: true });
+  };
   const [filterTaskId, setFilterTaskId] = useState("all");
-  const [statusFilter, setStatusFilter] = useState("all");
   const [detailExec, setDetailExec] = useState<TaskExecution | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [deleteTargets, setDeleteTargets] = useState<TaskExecution[] | null>(null);
   const [deleting, setDeleting] = useState(false);
+
+  useEffect(() => {
+    setSelected(new Set());
+  }, [statusFilter, filterTaskId]);
 
   const { data: tasksData, reload: reloadTasks, error: tasksError } = useApi<Task[]>(listTasks, []);
   const tasks = tasksData ?? [];
@@ -163,13 +172,7 @@ export default function Executions() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <Tabs
-          value={statusFilter}
-          onValueChange={(v) => {
-            setStatusFilter(v);
-            setSelected(new Set());
-          }}
-        >
+        <Tabs value={statusFilter} onValueChange={(v) => setStatusFilter(v)}>
           <TabsList className="flex-wrap">
             <TabsTrigger value="all">{t("All")}</TabsTrigger>
             <TabsTrigger value="success">{t("Success")}</TabsTrigger>
@@ -183,7 +186,6 @@ export default function Executions() {
             value={filterTaskId}
             onValueChange={(v) => {
               setFilterTaskId(v || "all");
-              setSelected(new Set());
             }}
           >
             <SelectTrigger className="w-full sm:w-48">
@@ -216,11 +218,7 @@ export default function Executions() {
             {tf("{n} selected", { n: selectedExecs.length })}
           </AlertTitle>
           <div className="flex flex-wrap items-center gap-2">
-            <Button
-              size="sm"
-              variant="destructive"
-              onClick={() => setDeleteTargets(selectedExecs)}
-            >
+            <Button size="sm" variant="destructive" onClick={() => setDeleteTargets(selectedExecs)}>
               <Trash2 /> {t("Delete selected")}
             </Button>
             <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>
@@ -345,7 +343,10 @@ export default function Executions() {
                         <TableCell className="hidden text-xs text-muted-foreground tabular-nums lg:table-cell">
                           {fmtDuration(e.started_at, e.finished_at) ?? "—"}
                         </TableCell>
-                        <TableCell className="pr-4 text-right" onClick={(ev) => ev.stopPropagation()}>
+                        <TableCell
+                          className="pr-4 text-right"
+                          onClick={(ev) => ev.stopPropagation()}
+                        >
                           <div className="flex items-center justify-end gap-1">
                             <Button
                               size="icon-xs"
@@ -361,11 +362,7 @@ export default function Executions() {
                               <Trash2 className="text-destructive" />
                               <span className="sr-only">{t("Delete")}</span>
                             </Button>
-                            <Button
-                              size="icon-xs"
-                              variant="ghost"
-                              title={t("Execution Details")}
-                            >
+                            <Button size="icon-xs" variant="ghost" title={t("Execution Details")}>
                               <Eye />
                               <span className="sr-only">{t("Execution Details")}</span>
                             </Button>
@@ -458,7 +455,10 @@ export default function Executions() {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={deleteTargets !== null} onOpenChange={(open) => !open && setDeleteTargets(null)}>
+      <Dialog
+        open={deleteTargets !== null}
+        onOpenChange={(open) => !open && setDeleteTargets(null)}
+      >
         <DialogContent className="sm:max-w-sm" showCloseButton={false}>
           <DialogHeader>
             <DialogTitle>
@@ -475,11 +475,7 @@ export default function Executions() {
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => setDeleteTargets(null)}
-              disabled={deleting}
-            >
+            <Button variant="outline" onClick={() => setDeleteTargets(null)} disabled={deleting}>
               {t("Cancel")}
             </Button>
             <Button variant="destructive" onClick={() => void confirmDelete()} disabled={deleting}>

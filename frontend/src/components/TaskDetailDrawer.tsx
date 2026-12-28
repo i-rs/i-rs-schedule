@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -73,13 +74,16 @@ function ExecutionRow({ e, onChanged }: { e: TaskExecution; onChanged: () => voi
       {running && <LiveTerminal execId={e.id} onDone={onChanged} />}
       {e.output && !running && (
         <div>
-          <button
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="h-auto gap-1 px-0 text-xs text-muted-foreground hover:text-foreground"
             onClick={() => setExpanded(!expanded)}
-            className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground cursor-pointer"
           >
             {expanded ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
             {expanded ? t("Hide output") : t("Show output")}
-          </button>
+          </Button>
           {expanded && (
             <pre className="mt-1.5 rounded-md border border-border/50 bg-muted/50 p-2 text-xs text-muted-foreground font-mono max-h-40 overflow-auto whitespace-pre-wrap">
               {e.output}
@@ -180,12 +184,9 @@ export function TaskDetailDrawer({ task, onClose }: { task: Task | null; onClose
                   </span>
                 )}
                 {(task.tags ?? []).map((tag) => (
-                  <span
-                    key={tag}
-                    className="rounded-full px-1.5 py-px text-[10px] font-medium bg-primary/10 text-primary"
-                  >
+                  <Badge key={tag} variant="secondary" className="text-[10px]">
                     {tag}
-                  </span>
+                  </Badge>
                 ))}
               </div>
             </SheetHeader>
@@ -206,15 +207,14 @@ export function TaskDetailDrawer({ task, onClose }: { task: Task | null; onClose
                     cls: "text-destructive",
                   },
                 ].map((s) => (
-                  <div
-                    key={s.label}
-                    className="rounded-lg border border-border/50 p-2.5 text-center"
-                  >
-                    <div className={`text-xl font-semibold tabular-nums ${s.cls ?? ""}`}>
-                      {s.value}
-                    </div>
-                    <div className="text-[10px] text-muted-foreground mt-0.5">{s.label}</div>
-                  </div>
+                  <Card key={s.label} size="sm" className="py-2.5 text-center">
+                    <CardContent className="px-2 text-center">
+                      <div className={`text-xl font-semibold tabular-nums ${s.cls ?? ""}`}>
+                        {s.value}
+                      </div>
+                      <div className="mt-0.5 text-[10px] text-muted-foreground">{s.label}</div>
+                    </CardContent>
+                  </Card>
                 ))}
               </div>
               <div className="text-xs text-muted-foreground -mt-3">
@@ -243,21 +243,25 @@ export function TaskDetailDrawer({ task, onClose }: { task: Task | null; onClose
                       <code className="text-[10px] font-mono truncate flex-1 break-all">
                         {hookUrl}
                       </code>
-                      <button
+                      <Button
+                        type="button"
+                        size="icon-xs"
+                        variant="ghost"
                         title={t("Copy")}
+                        className="shrink-0"
                         onClick={async () => {
                           await navigator.clipboard.writeText(hookUrl);
                           setHookCopied(true);
                           setTimeout(() => setHookCopied(false), 1500);
                         }}
-                        className="shrink-0 text-muted-foreground hover:text-foreground cursor-pointer"
                       >
                         {hookCopied ? (
                           <Check className="h-3.5 w-3.5 text-emerald-500" />
                         ) : (
                           <Copy className="h-3.5 w-3.5" />
                         )}
-                      </button>
+                        <span className="sr-only">{t("Copy")}</span>
+                      </Button>
                     </div>
                   </div>
                 ) : (

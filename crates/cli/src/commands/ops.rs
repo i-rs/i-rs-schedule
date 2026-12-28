@@ -1,6 +1,6 @@
 use crate::args::*;
 use crate::client::{ApiClient, print_json};
-use anyhow::Result;
+use anyhow::{Result, bail};
 use serde_json::json;
 
 pub(super) async fn exec(cmd: ExecCmd, client: &ApiClient) -> Result<()> {
@@ -21,6 +21,27 @@ pub(super) async fn exec(cmd: ExecCmd, client: &ApiClient) -> Result<()> {
         }
         ExecCmd::Show(args) => {
             let val = client.get(&format!("/api/executions/{}", args.id)).await?;
+            print_json(&val)
+        }
+        ExecCmd::Delete(args) => {
+            let val = client
+                .delete(&format!("/api/executions/{}", args.id))
+                .await?;
+            print_json(&val)
+        }
+        ExecCmd::BatchDelete(args) => {
+            let ids: Vec<String> = args
+                .ids
+                .into_iter()
+                .map(|id| id.trim().to_string())
+                .filter(|id| !id.is_empty())
+                .collect();
+            if ids.is_empty() {
+                bail!("at least one execution id is required");
+            }
+            let val = client
+                .post_json("/api/executions/batch", &json!({ "ids": ids }))
+                .await?;
             print_json(&val)
         }
     }

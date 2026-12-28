@@ -55,26 +55,26 @@ impl Scheduler {
 
     pub fn load_tasks(&mut self, tasks: Vec<Task>) {
         for task in tasks {
-            let tz = crate::schedule::parse_timezone(&task.timezone);
-            match task.schedule.remaining_delay(&task.created_at, tz) {
-                Some(delay) => {
-                    let key = self.queue.insert(task.clone(), delay);
-                    self.keys.insert(task.id.clone(), key);
-                }
-                None => {
-                    tracing::info!(
-                        task_id = %task.id,
-                        name = %task.name,
-                        "skipping expired once-task on startup"
-                    );
-                }
-            }
+            self.insert(task);
         }
     }
 
+    /// 幂等插入:同一任务重复 Add/Update 会先移除旧队列项;
+    /// 禁用任务不入队,过期 once 任务跳过(与 next_run_at 语义一致)。
     pub fn insert(&mut self, task: Task) {
+        self.remove(&task.id);
+        if !task.enabled {
+            return;
+        }
         let tz = crate::schedule::parse_timezone(&task.timezone);
-        let delay = task.schedule.next_delay(tz);
+        let Some(delay) = task.schedule.remaining_delay(&task.created_at, tz) else {
+            tracing::info!(
+                task_id = %task.id,
+                name = %task.name,
+                "skipping expired once-task"
+            );
+            return;
+        };
         let key = self.queue.insert(task.clone(), delay);
         self.keys.insert(task.id.clone(), key);
     }
@@ -86,10 +86,7 @@ impl Scheduler {
     }
 
     pub fn update(&mut self, task: Task) {
-        self.remove(&task.id);
-        if task.enabled {
-            self.insert(task);
-        }
+        self.insert(task);
     }
 
     pub async fn run(
@@ -144,6 +141,13 @@ impl Scheduler {
                     });
                 }
 
+                // 及时回收已完成的执行任务,避免 JoinSet 长期运行累积内存。
+                Some(result) = self.join_set.join_next(), if !self.join_set.is_empty() => {
+                    if let Err(err) = result {
+                        tracing::warn!(error = %err, "scheduled execution task failed");
+                    }
+                }
+
                 Some(cmd) = cmd_rx.recv() => {
                     match cmd {
                         ControlCmd::Add(task) => {
@@ -184,5 +188,64 @@ impl Scheduler {
             self.join_set.abort_all();
         }
         tracing::info!("scheduler stopped");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::db::TaskType;
+
+    fn task(id: &str, schedule: ScheduleConfig, enabled: bool) -> Task {
+        let mut task = Task::new(id.into(), TaskType::Shell { cmd: "true".into() }, schedule);
+        task.id = id.into();
+        task.enabled = enabled;
+        task
+    }
+
+    #[tokio::test]
+    async fn insert_skips_disabled_and_clears_stale_entry() {
+        let mut scheduler = Scheduler::new(false);
+        let active = task(
+            "t1",
+            ScheduleConfig::Cron {
+                expr: "0 0 * * * *".into(),
+            },
+            true,
+        );
+        scheduler.insert(active.clone());
+        assert_eq!(scheduler.queue.len(), 1);
+
+        let mut disabled = active;
+        disabled.enabled = false;
+        scheduler.insert(disabled);
+        assert!(scheduler.queue.is_empty());
+        assert!(scheduler.keys.is_empty());
+    }
+
+    #[tokio::test]
+    async fn insert_deduplicates_same_task() {
+        let mut scheduler = Scheduler::new(false);
+        let cron = task(
+            "t1",
+            ScheduleConfig::Cron {
+                expr: "0 0 * * * *".into(),
+            },
+            true,
+        );
+        scheduler.insert(cron.clone());
+        scheduler.insert(cron);
+        assert_eq!(scheduler.queue.len(), 1);
+        assert_eq!(scheduler.keys.len(), 1);
+    }
+
+    #[tokio::test]
+    async fn insert_skips_expired_once_task() {
+        let mut scheduler = Scheduler::new(false);
+        let mut once = task("o1", ScheduleConfig::Once { delay_secs: 60 }, true);
+        once.created_at = "2020-01-01T00:00:00.000Z".into();
+        scheduler.insert(once);
+        assert!(scheduler.queue.is_empty());
+        assert!(scheduler.keys.is_empty());
     }
 }

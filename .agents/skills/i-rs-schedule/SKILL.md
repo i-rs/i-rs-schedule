@@ -86,6 +86,8 @@ $CLI task add --name notify --type shell --trigger-on failure \
 $CLI exec list [--task-id <id>] [--status success|failure|running|interrupted|skipped] [--limit 50] [--cursor <next_cursor>]
 # newest first, cursor-paginated: data = {items, next_cursor, has_more}; pass next_cursor to fetch the next page
 $CLI exec show --id <exec_id>                    # full record incl. output
+$CLI exec delete --id <exec_id>                  # delete one record (running records are rejected)
+$CLI exec batch-delete --ids <id[,id2,...]>      # delete many records; running records are skipped
 ```
 
 ### Scheduling & ops utilities
