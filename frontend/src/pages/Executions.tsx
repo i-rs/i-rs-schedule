@@ -434,7 +434,7 @@ export default function Executions() {
                   </div>
                 </Field>
               </FieldGroup>
-              <div className="space-y-1.5">
+              <div className="min-w-0 space-y-1.5">
                 <p className="text-xs text-muted-foreground">{t("Output")}</p>
                 {detailExec.status === "running" ? (
                   <LiveTerminal
@@ -445,7 +445,7 @@ export default function Executions() {
                     }}
                   />
                 ) : (
-                  <pre className="max-h-[50vh] overflow-auto whitespace-pre-wrap rounded-lg border border-border/50 bg-muted/50 p-3 font-mono text-xs text-muted-foreground">
+                  <pre className="max-h-[50vh] w-full max-w-full overflow-auto whitespace-pre-wrap break-words rounded-lg border border-border/50 bg-muted/50 p-3 font-mono text-xs text-muted-foreground">
                     {detailExec.output ?? t("(no output)")}
                   </pre>
                 )}

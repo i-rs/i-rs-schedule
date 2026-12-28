@@ -54,7 +54,7 @@ export function LiveTerminal({ execId, onDone }: { execId: string; onDone?: () =
   const done = snap?.done ?? false;
   const waiting = !done && (snap?.output ?? "") === "";
   return (
-    <div className="rounded-md border border-border/60 bg-zinc-950 overflow-hidden">
+    <div className="min-w-0 overflow-hidden rounded-md border border-border/60 bg-zinc-950">
       <div className="flex items-center justify-between px-2.5 py-1.5 border-b border-border/40 bg-zinc-900/60">
         <span
           className={`inline-flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-wider ${done ? "text-zinc-400" : "text-emerald-400"}`}
@@ -73,7 +73,7 @@ export function LiveTerminal({ execId, onDone }: { execId: string; onDone?: () =
       </div>
       <pre
         ref={preRef}
-        className="p-2.5 text-xs font-mono text-zinc-300 max-h-48 overflow-auto whitespace-pre-wrap leading-relaxed"
+        className="max-h-48 w-full max-w-full overflow-auto whitespace-pre-wrap break-words p-2.5 font-mono text-xs leading-relaxed text-zinc-300"
       >
         {snap?.output}
         {waiting && <span className="text-zinc-500">{t("Waiting for response…")}</span>}

@@ -85,9 +85,11 @@ function ExecutionRow({ e, onChanged }: { e: TaskExecution; onChanged: () => voi
             {expanded ? t("Hide output") : t("Show output")}
           </Button>
           {expanded && (
-            <pre className="mt-1.5 rounded-md border border-border/50 bg-muted/50 p-2 text-xs text-muted-foreground font-mono max-h-40 overflow-auto whitespace-pre-wrap">
-              {e.output}
-            </pre>
+            <div className="min-w-0">
+              <pre className="mt-1.5 max-h-40 w-full max-w-full overflow-auto whitespace-pre-wrap break-words rounded-md border border-border/50 bg-muted/50 p-2 font-mono text-xs text-muted-foreground">
+                {e.output}
+              </pre>
+            </div>
           )}
         </div>
       )}
