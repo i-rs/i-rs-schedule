@@ -379,9 +379,9 @@ dependencies = [
 
 [[package]]
 name = "desirable"
-version = "7.2.0"
+version = "7.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b22f4ff69d43d1fe8c0c73d1462308eac5860f9333af4ed46ad1923f38a462d3"
+checksum = "ebe6c2a6e3373b40d93616476977ae2429d4bbeb71531fe212d2baa62b815413"
 dependencies = [
  "anyhow",
  "async-trait",
